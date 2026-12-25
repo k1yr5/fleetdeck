@@ -70,7 +70,7 @@ export function repoFromFiles(prefix: string, files: Record<string, string>, mes
 
 /** Copy examples/demo-repo into a fresh temp git repo (tests never mutate the example). */
 export function demoRepo(prefix = 'demo'): FixtureRepo {
-  const parent = mkdtempSync(path.join(tempBase(), `fleetdeck-${prefix}-`));
+  const parent = realpathSync.native(mkdtempSync(path.join(tempBase(), `fleetdeck-${prefix}-`)));
   const dir = path.join(parent, 'repo');
   cpSync(demoRepoDir, dir, { recursive: true });
   const baseCommit = initGitRepo(dir, 'initial demo repo');
