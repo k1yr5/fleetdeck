@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { FleetError } from '../src/errors.js';
@@ -62,8 +62,17 @@ test('worktree manager creates per-agent worktrees and branches, survives a dirt
     assert.ok(!status.includes('.fleetdeck'));
 
     const list = gitSync(['worktree', 'list', '--porcelain'], repo.dir);
-    assert.ok(list.includes(alpha.worktree.replace(/\\/g, '/')));
-    assert.ok(list.includes(beta.worktree.replace(/\\/g, '/')));
+    const normWt = (p: string): string => {
+      const resolved = existsSync(p) ? realpathSync.native(p) : p;
+      const fwd = resolved.replace(/\\/g, '/');
+      return process.platform === 'win32' ? fwd.toLowerCase() : fwd;
+    };
+    const listedPaths = list
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('worktree '))
+      .map((line) => normWt(line.slice('worktree '.length)));
+    assert.ok(listedPaths.includes(normWt(alpha.worktree)));
+    assert.ok(listedPaths.includes(normWt(beta.worktree)));
 
     // Dirty the agent worktree before removal: --force cleanup must survive it.
     writeFileSync(path.join(alpha.worktree, 'src', 'cart.js'), 'broken uncommitted agent edit\n', 'utf8');
