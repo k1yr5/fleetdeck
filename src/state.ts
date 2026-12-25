@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { FleetError } from './errors.js';
+import { acquireFileLock } from './lock.js';
 import type { FleetState, RunRecord, RunSummary } from './types.js';
 import { atomicWriteJsonSync, makeRunId, nowIso } from './util.js';
 
@@ -44,12 +45,14 @@ export class StateStore {
   readonly repoRoot: string;
   readonly fleetDir: string;
   readonly stateFile: string;
+  readonly lockFile: string;
   readonly runsDir: string;
 
   constructor(repoRoot: string) {
     this.repoRoot = path.resolve(repoRoot);
     this.fleetDir = path.join(this.repoRoot, '.fleetdeck');
     this.stateFile = path.join(this.fleetDir, 'state.json');
+    this.lockFile = path.join(this.fleetDir, 'state.lock');
     this.runsDir = path.join(this.fleetDir, 'runs');
   }
 
@@ -106,27 +109,74 @@ export class StateStore {
     return state;
   }
 
-  save(state: FleetState): void {
+  private writeState(state: FleetState): void {
     state.updatedAt = nowIso();
     atomicWriteJsonSync(this.stateFile, state);
   }
 
-  /** Load, mutate, and atomically persist state. Synchronous so mutations cannot interleave. */
+  /** Atomically save a full state snapshot under the state lock. */
+  save(state: FleetState): void {
+    const release = acquireFileLock(this.lockFile, { label: 'state', staleMs: 15_000 });
+    try {
+      this.writeState(state);
+    } finally {
+      release();
+    }
+  }
+
+  /**
+   * Load, mutate, and atomically persist state while holding the cross-process
+   * state lock. Every read-modify-write happens on the latest on-disk state, so
+   * concurrent fleetdeck processes cannot lose each other's updates.
+   */
   update(mutator: (state: FleetState) => void): FleetState {
-    const state = this.load();
-    mutator(state);
-    this.save(state);
-    return state;
+    const release = acquireFileLock(this.lockFile, { label: 'state', staleMs: 15_000 });
+    try {
+      const state = this.load();
+      mutator(state);
+      this.writeState(state);
+      return state;
+    } finally {
+      release();
+    }
+  }
+
+  /**
+   * Atomically allocate a collision-free run id and reserve it in state.json
+   * under one lock. Checking state.runs and existing run directories inside the
+   * lock guarantees concurrent `run` processes never choose the same id.
+   */
+  createRun(factory: (runId: string, state: FleetState) => RunRecord): RunRecord {
+    const release = acquireFileLock(this.lockFile, { label: 'state', staleMs: 15_000 });
+    try {
+      const state = this.load();
+      for (let attempt = 0; attempt < 64; attempt++) {
+        const id = makeRunId();
+        if (state.runs[id] || existsSync(this.runDir(id))) continue;
+        const record = factory(id, state);
+        state.runs[id] = record;
+        this.writeState(state);
+        return record;
+      }
+      throw new FleetError('Could not allocate a unique run id after 64 attempts. Try again.');
+    } finally {
+      release();
+    }
   }
 
   /** Reserve a fresh run id that does not collide with state or an existing directory. */
   nextRunId(): string {
-    const state = this.load();
-    for (let attempt = 0; attempt < 20; attempt++) {
-      const id = makeRunId();
-      if (!state.runs[id] && !existsSync(this.runDir(id))) return id;
+    const release = acquireFileLock(this.lockFile, { label: 'state', staleMs: 15_000 });
+    try {
+      const state = this.load();
+      for (let attempt = 0; attempt < 64; attempt++) {
+        const id = makeRunId();
+        if (!state.runs[id] && !existsSync(this.runDir(id))) return id;
+      }
+      throw new FleetError('Could not allocate a unique run id. Try again.');
+    } finally {
+      release();
     }
-    throw new FleetError('Could not allocate a unique run id. Try again.');
   }
 
   ensureRunArtifactDirs(runId: string): void {

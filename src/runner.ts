@@ -91,50 +91,49 @@ export async function runFleet(params: RunFleetParams): Promise<RunRecord> {
   const baseBranch = await currentBranch(repoRoot);
 
   const store = new StateStore(repoRoot);
-  const runId = store.nextRunId();
   const manager = new WorktreeManager(repoRoot);
 
   const startedWall = nowIso();
-  const initialAgents: Record<string, AgentRun> = {};
-  for (const spec of specs) {
-    initialAgents[spec.id] = {
-      id: spec.id,
-      adapter: spec.adapter,
-      kind: spec.kind,
-      command: spec.command,
-      status: 'pending',
-      branch: manager.branchName(runId, spec.id),
-      worktree: path.resolve(manager.worktreePath(runId, spec.id)),
-      logFile: store.logFile(runId, spec.id),
-      patchFile: store.patchFile(runId, spec.id),
+  let initialAgents: Record<string, AgentRun> = {};
+  const run: RunRecord = store.createRun((runId) => {
+    const agents: Record<string, AgentRun> = {};
+    for (const spec of specs) {
+      agents[spec.id] = {
+        id: spec.id,
+        adapter: spec.adapter,
+        kind: spec.kind,
+        command: spec.command,
+        status: 'pending',
+        branch: manager.branchName(runId, spec.id),
+        worktree: path.resolve(manager.worktreePath(runId, spec.id)),
+        logFile: store.logFile(runId, spec.id),
+        patchFile: store.patchFile(runId, spec.id),
+      };
+    }
+    initialAgents = agents;
+    return {
+      id: runId,
+      task,
+      repoRoot,
+      repoName: path.basename(repoRoot),
+      baseRef,
+      baseCommit,
+      ...(baseBranch ? { baseBranch } : {}),
+      createdAt: startedWall,
+      updatedAt: startedWall,
+      status: 'running',
+      options: {
+        agents: specs.map((spec) => spec.id),
+        timeoutMs,
+        ...(verifyCommand ? { verifyCommand } : {}),
+        ...(lintCommand ? { lintCommand } : {}),
+      },
+      ownerPid: process.pid,
+      agents,
+      agentOrder: specs.map((spec) => spec.id),
     };
-  }
-
-  const run: RunRecord = {
-    id: runId,
-    task,
-    repoRoot,
-    repoName: path.basename(repoRoot),
-    baseRef,
-    baseCommit,
-    ...(baseBranch ? { baseBranch } : {}),
-    createdAt: startedWall,
-    updatedAt: startedWall,
-    status: 'running',
-    options: {
-      agents: specs.map((spec) => spec.id),
-      timeoutMs,
-      ...(verifyCommand ? { verifyCommand } : {}),
-      ...(lintCommand ? { lintCommand } : {}),
-    },
-    ownerPid: process.pid,
-    agents: initialAgents,
-    agentOrder: specs.map((spec) => spec.id),
-  };
-
-  store.update((state) => {
-    state.runs[runId] = run;
   });
+  const runId = run.id;
   store.ensureRunArtifactDirs(runId);
 
   const progress = (event: RunProgressEvent): void => {
@@ -189,6 +188,11 @@ export async function runFleet(params: RunFleetParams): Promise<RunRecord> {
       }
       log.log('error', { message: creationError });
       log.log('status', { status: 'failed', error: creationError, elapsedMs });
+      try {
+        log.close();
+      } catch {
+        /* best effort log flush */
+      }
       store.update((state) => {
         const record = state.runs[runId];
         if (!record) return;
@@ -326,6 +330,11 @@ export async function runFleet(params: RunFleetParams): Promise<RunRecord> {
       added: diff.added,
       deleted: diff.deleted,
     });
+    try {
+      log.close();
+    } catch {
+      /* best effort log flush; process exit hook retries pending lines */
+    }
 
     progress({
       type: 'agent-finished',
@@ -339,7 +348,7 @@ export async function runFleet(params: RunFleetParams): Promise<RunRecord> {
 
   await Promise.all(specs.map((spec) => executeAgent(spec)));
 
-  store.update((state) => {
+  const afterAgentsState = store.update((state) => {
     const record = state.runs[runId];
     if (!record) return;
     record.updatedAt = nowIso();
@@ -354,7 +363,13 @@ export async function runFleet(params: RunFleetParams): Promise<RunRecord> {
     }
   });
 
-  const afterAgents = store.load().runs[runId]!;
+  const afterAgents = afterAgentsState.runs[runId];
+  if (!afterAgents) {
+    throw new FleetError(
+      `Run ${runId} is missing from .fleetdeck/state.json after its agents finished. ` +
+        'The state file may have been edited or removed by another process; restore it and re-run.',
+    );
+  }
   if (params.autoJudge !== false && afterAgents.status === 'completed') {
     progress({ type: 'judging', runId });
     try {
@@ -375,5 +390,9 @@ export async function runFleet(params: RunFleetParams): Promise<RunRecord> {
     }
   }
 
-  return store.load().runs[runId]!;
+  const finalRecord = store.load().runs[runId];
+  if (!finalRecord) {
+    throw new FleetError(`Run ${runId} is missing from .fleetdeck/state.json after completion.`);
+  }
+  return finalRecord;
 }

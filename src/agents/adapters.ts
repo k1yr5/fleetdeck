@@ -440,6 +440,95 @@ export function renderCustomCommand(
   return rendered;
 }
 
+function resolveWindowsCustomProgram(
+  program: string,
+  worktree: string,
+  env: NodeJS.ProcessEnv,
+): { command: string; prefixArgs: string[] } | null {
+  const pathLike = /[\\/]/.test(program) || path.isAbsolute(program);
+  if (pathLike) {
+    const candidate = path.isAbsolute(program) ? program : path.resolve(worktree, program);
+    if (!existsSync(candidate)) return null;
+    const ext = path.extname(candidate).toLowerCase();
+    if (ext === '.exe' || ext === '.com') return { command: candidate, prefixArgs: [] };
+    if (ext === '.cmd' || ext === '.bat') {
+      const shim = parseSimpleShim(candidate);
+      return shim && shim.kind === 'direct' ? { command: shim.command, prefixArgs: shim.prefixArgs } : null;
+    }
+    return null;
+  }
+  const matches = findExecutableOnWindowsPath(program, env);
+  if (!matches || matches.length === 0) return null;
+  for (const candidate of matches) {
+    const ext = path.extname(candidate).toLowerCase();
+    if (ext === '.exe' || ext === '.com') return { command: candidate, prefixArgs: [] };
+    if (ext === '.cmd' || ext === '.bat') {
+      const shim = parseSimpleShim(candidate);
+      return shim && shim.kind === 'direct' ? { command: shim.command, prefixArgs: shim.prefixArgs } : null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Tokenize a simple custom-command template for direct (shell-free) spawning on
+ * Windows. Placeholders are left in tokens and expanded literally afterwards,
+ * so values may contain spaces, quotes, newlines, `%VAR%` or trailing
+ * backslashes without any cmd.exe parsing. Returns null when the template uses
+ * shell features outside quotes (pipes, redirects, `&&`, env vars, ...); those
+ * fall back to the delayed-expansion cmd.exe path.
+ */
+function tokenizeWindowsCustomTemplate(template: string): string[] | null {
+  const tokens: string[] = [];
+  let current = '';
+  let hasContent = false;
+  let inQuotes = false;
+  for (let i = 0; i < template.length; i++) {
+    const ch = template[i]!;
+    if (ch === '"') {
+      inQuotes = !inQuotes;
+      hasContent = true;
+      continue;
+    }
+    if (!inQuotes) {
+      if (ch === '\r' || ch === '\n') return null;
+      if ('&|<>^()%!;'.includes(ch)) return null;
+      if (/\s/.test(ch)) {
+        if (hasContent) {
+          tokens.push(current);
+          current = '';
+          hasContent = false;
+        }
+        continue;
+      }
+    }
+    current += ch;
+    hasContent = true;
+  }
+  if (inQuotes) return null;
+  if (hasContent) tokens.push(current);
+  return tokens.length > 0 ? tokens : null;
+}
+
+function buildWindowsDirectCustomInvocation(
+  template: string,
+  ctx: Pick<AgentContext, 'task' | 'agentId' | 'worktree' | 'runId' | 'env'>,
+): { command: string; args: string[] } | null {
+  const rawTokens = tokenizeWindowsCustomTemplate(template);
+  if (!rawTokens) return null;
+  const values = placeholderValues(ctx);
+  const hasTaskPlaceholder = /\{(?:prompt|task)\}/.test(template);
+  const expanded = rawTokens.map((token) =>
+    token.replace(/\{(prompt|task|agent|worktree|run)\}/g, (_match, key: string) => values[key as PlaceholderKey] ?? ''),
+  );
+  if (!hasTaskPlaceholder) expanded.push(ctx.task);
+  const [program, ...args] = expanded;
+  if (!program) return null;
+  const resolved = resolveWindowsCustomProgram(program, ctx.worktree, ctx.env);
+  if (!resolved) return null;
+  return { command: resolved.command, args: [...resolved.prefixArgs, ...args] };
+}
+
 export class CustomCommandAdapter implements AgentAdapter {
   readonly kind = 'custom' as const;
   private readonly template: string;
@@ -451,36 +540,52 @@ export class CustomCommandAdapter implements AgentAdapter {
 
   async run(ctx: AgentContext): Promise<AdapterOutcome> {
     const values = placeholderValues(ctx);
-    const command = renderCustomCommand(this.template, ctx);
     const onOutput = (stream: 'stdout' | 'stderr', line: string): void => logOutput(ctx, stream, line);
+    const label = `custom agent "${ctx.agentId}"`;
+    const hint = 'Check the command in --agent <name>=<command> and make sure it can run from a git worktree.';
 
-    const result =
-      process.platform === 'win32'
-        ? await runWindowsCmdLine({
-            commandLine: command,
-            cwd: ctx.worktree,
-            env: { ...ctx.env, ...buildWindowsPlaceholderEnv(values) },
-            timeoutMs: ctx.timeoutMs,
-            onSpawn: ctx.onPid,
-            onOutput,
-          })
-        : await runProcess({
-            command,
-            args: [],
-            cwd: ctx.worktree,
-            env: ctx.env,
-            shell: true,
-            timeoutMs: ctx.timeoutMs,
-            onSpawn: ctx.onPid,
-            onOutput,
-          });
+    if (process.platform === 'win32') {
+      // Prefer direct argv spawning for simple templates: no cmd.exe parsing,
+      // exact prompt fidelity, and the agent executable is the process-tree
+      // root so timeout cleanup can find its descendants even if it exits early.
+      const direct = buildWindowsDirectCustomInvocation(this.template, ctx);
+      if (direct) {
+        const result = await runProcess({
+          command: direct.command,
+          args: direct.args,
+          cwd: ctx.worktree,
+          env: ctx.env,
+          shell: false,
+          timeoutMs: ctx.timeoutMs,
+          onSpawn: ctx.onPid,
+          onOutput,
+        });
+        return outcomeFromProcess(result, ctx, label, hint);
+      }
+      const command = renderCustomCommand(this.template, ctx);
+      const result = await runWindowsCmdLine({
+        commandLine: command,
+        cwd: ctx.worktree,
+        env: { ...ctx.env, ...buildWindowsPlaceholderEnv(values) },
+        timeoutMs: ctx.timeoutMs,
+        onSpawn: ctx.onPid,
+        onOutput,
+      });
+      return outcomeFromProcess(result, ctx, label, hint);
+    }
 
-    return outcomeFromProcess(
-      result,
-      ctx,
-      `custom agent "${ctx.agentId}"`,
-      'Check the command in --agent <name>=<command> and make sure it can run from a git worktree.',
-    );
+    const command = renderCustomCommand(this.template, ctx);
+    const result = await runProcess({
+      command,
+      args: [],
+      cwd: ctx.worktree,
+      env: ctx.env,
+      shell: true,
+      timeoutMs: ctx.timeoutMs,
+      onSpawn: ctx.onPid,
+      onOutput,
+    });
+    return outcomeFromProcess(result, ctx, label, hint);
   }
 }
 

@@ -357,7 +357,30 @@ export async function mergeWithCommit(
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
-  const abort = await git(['merge', '--abort'], repoRoot, { allowFail: true });
   const detail = (merged.stderr || merged.stdout || 'git merge failed').trim();
-  return { ok: false, detail, conflicts, aborted: abort.exitCode === 0 };
+  let aborted = false;
+  const hasMergeHead = async (): Promise<boolean> => {
+    const result = await git(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'], repoRoot, { allowFail: true });
+    return result.exitCode === 0;
+  };
+  if (await hasMergeHead()) {
+    // Only abort a merge that actually started; if no MERGE_HEAD exists there
+    // is nothing owned by this git invocation to abort.
+    const abort = await git(['merge', '--abort'], repoRoot, { allowFail: true });
+    aborted = abort.exitCode === 0 && !(await hasMergeHead());
+    if (!aborted) {
+      // Fallback when `merge --abort` refuses (e.g. transient lock): reset --merge
+      // restores the pre-merge index/worktree; a second abort clears MERGE_HEAD if needed.
+      const reset = await git(['reset', '--merge', 'ORIG_HEAD'], repoRoot, { allowFail: true });
+      if (reset.exitCode === 0) {
+        if (!(await hasMergeHead())) {
+          aborted = true;
+        } else {
+          const retry = await git(['merge', '--abort'], repoRoot, { allowFail: true });
+          aborted = retry.exitCode === 0 && !(await hasMergeHead());
+        }
+      }
+    }
+  }
+  return { ok: false, detail, conflicts, aborted };
 }

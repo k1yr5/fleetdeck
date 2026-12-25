@@ -1,4 +1,6 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { FleetError } from '../errors.js';
 
 export type OutputStream = 'stdout' | 'stderr';
@@ -58,20 +60,93 @@ function createLineEmitter(emit: (line: string) => void): LineEmitter {
   };
 }
 
+function windowsSystemExe(name: string): string {
+  const root = process.env.SystemRoot || process.env.SYSTEMROOT || 'C:\\Windows';
+  const candidate = path.join(root, 'System32', name);
+  return existsSync(candidate) ? candidate : name;
+}
+
+/**
+ * Find live descendants of rootPid using CIM. This matters when the direct
+ * child already exited (for example a command that spawned a background
+ * grandchild holding stdout/stderr open): taskkill /T cannot walk a tree whose
+ * root is gone, but the surviving children still carry ParentProcessId=rootPid.
+ */
+function collectWindowsDescendants(rootPid: number): number[] {
+  const powershell = path.join(
+    process.env.SystemRoot || process.env.SYSTEMROOT || 'C:\\Windows',
+    'System32',
+    'WindowsPowerShell',
+    'v1.0',
+    'powershell.exe',
+  );
+  const exe = existsSync(powershell) ? powershell : 'powershell.exe';
+  const script = 'Get-CimInstance Win32_Process | ForEach-Object { [string]$_.ProcessId + " " + [string]$_.ParentProcessId }';
+  let output = '';
+  try {
+    const result = spawnSync(exe, ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 8000,
+    });
+    if (result.error || typeof result.stdout !== 'string') return [];
+    output = result.stdout;
+  } catch {
+    return [];
+  }
+  const childrenByParent = new Map<number, number[]>();
+  for (const line of output.split(/\r?\n/)) {
+    const match = /^\s*(\d+)\s+(\d+)\s*$/.exec(line);
+    if (!match) continue;
+    const pid = Number(match[1]);
+    const ppid = Number(match[2]);
+    if (!Number.isInteger(pid) || !Number.isInteger(ppid) || pid <= 0) continue;
+    const list = childrenByParent.get(ppid) ?? [];
+    list.push(pid);
+    childrenByParent.set(ppid, list);
+  }
+  const descendants: number[] = [];
+  const queue = [...(childrenByParent.get(rootPid) ?? [])];
+  const seen = new Set<number>();
+  while (queue.length > 0) {
+    const pid = queue.shift()!;
+    if (seen.has(pid) || pid === process.pid || pid === rootPid) continue;
+    seen.add(pid);
+    descendants.push(pid);
+    for (const child of childrenByParent.get(pid) ?? []) queue.push(child);
+  }
+  return descendants;
+}
+
 function killTree(child: ChildProcess, force: boolean): void {
   const pid = child.pid;
   if (!pid) return;
 
   if (process.platform === 'win32') {
-    // taskkill /T terminates the whole process tree, including shell children.
+    let rootKilled = false;
     try {
-      spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+      const result = spawnSync(windowsSystemExe('taskkill.exe'), ['/PID', String(pid), '/T', '/F'], {
         windowsHide: true,
         stdio: 'ignore',
         timeout: 10_000,
       });
+      rootKilled = result.status === 0;
     } catch {
-      // Fall through to direct kill.
+      rootKilled = false;
+    }
+    if (!rootKilled) {
+      // The direct child already exited; terminate any surviving descendants that still point at it.
+      for (const descendant of collectWindowsDescendants(pid)) {
+        try {
+          spawnSync(windowsSystemExe('taskkill.exe'), ['/PID', String(descendant), '/T', '/F'], {
+            windowsHide: true,
+            stdio: 'ignore',
+            timeout: 10_000,
+          });
+        } catch {
+          /* best effort */
+        }
+      }
     }
     try {
       child.kill('SIGKILL');
@@ -144,14 +219,31 @@ export function runProcess(options: RunProcessOptions): Promise<ProcessResult> {
     let spawnError: string | undefined;
     let timeoutTimer: NodeJS.Timeout | undefined;
     let forceTimer: NodeJS.Timeout | undefined;
+    let finalizeTimer: NodeJS.Timeout | undefined;
+    let exitCode: number | null = null;
+    let exitSignal: NodeJS.Signals | null = null;
+    let directExited = false;
 
     const finish = (code: number | null, signal: NodeJS.Signals | null): void => {
       if (finished) return;
       finished = true;
       if (timeoutTimer) clearTimeout(timeoutTimer);
       if (forceTimer) clearTimeout(forceTimer);
+      if (finalizeTimer) clearTimeout(finalizeTimer);
       stdout.flush();
       stderr.flush();
+      // Release inherited pipes even if a lingering grandchild still holds the
+      // write ends open, so the event loop is not kept alive by this child.
+      try {
+        child.stdout?.destroy();
+      } catch {
+        /* ignore */
+      }
+      try {
+        child.stderr?.destroy();
+      } catch {
+        /* ignore */
+      }
       resolve({
         exitCode: code,
         signal,
@@ -165,6 +257,10 @@ export function runProcess(options: RunProcessOptions): Promise<ProcessResult> {
     child.stderr?.setEncoding('utf8');
     child.stdout?.on('data', (chunk: string) => stdout.push(chunk));
     child.stderr?.on('data', (chunk: string) => stderr.push(chunk));
+    // Streams can emit errors when destroyed at timeout; ignore them here.
+    child.stdout?.on('error', () => {});
+    child.stderr?.on('error', () => {});
+    child.stdin?.on('error', () => {});
 
     child.on('error', (error) => {
       spawnError = error.message;
@@ -173,8 +269,14 @@ export function runProcess(options: RunProcessOptions): Promise<ProcessResult> {
       }
     });
 
+    child.on('exit', (code, signal) => {
+      directExited = true;
+      exitCode = code;
+      exitSignal = signal;
+    });
+
     child.on('close', (code, signal) => {
-      finish(code, signal);
+      finish(code ?? exitCode, signal ?? exitSignal);
     });
 
     try {
@@ -192,13 +294,25 @@ export function runProcess(options: RunProcessOptions): Promise<ProcessResult> {
       timeoutTimer = setTimeout(() => {
         if (finished) return;
         timedOut = true;
+        timeoutTimer = undefined;
         if (process.platform === 'win32') {
+          // Synchronous kill: taskkill /T when the direct child is alive, or a
+          // CIM descendant sweep when it already exited but grandchildren hold
+          // the stdio pipes open. Finish immediately afterwards instead of
+          // waiting for a close event that may never arrive.
           killTree(child, true);
+          finish(directExited ? exitCode : null, directExited ? exitSignal : null);
         } else {
           killTree(child, false);
           forceTimer = setTimeout(() => {
-            if (!finished) killTree(child, true);
-          }, 1500);
+            forceTimer = undefined;
+            if (finished) return;
+            killTree(child, true);
+            finalizeTimer = setTimeout(() => {
+              if (!finished) finish(exitCode, exitSignal);
+            }, 150);
+            finalizeTimer.unref();
+          }, 500);
           forceTimer.unref();
         }
       }, options.timeoutMs);
