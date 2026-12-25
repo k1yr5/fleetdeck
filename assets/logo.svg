@@ -1,49 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="200" viewBox="0 0 640 200" role="img" aria-labelledby="logo-title logo-desc">
-  <title id="logo-title">fleetdeck — One task. Five agents. One winner.</title>
-  <desc id="logo-desc">Dark rounded badge with five colored agent lanes rising from a deck, the winning middle lane crowned and highlighted, beside the fleetdeck wordmark and tagline.</desc>
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0D1626"/>
-      <stop offset="1" stop-color="#070B14"/>
-    </linearGradient>
-    <linearGradient id="icon-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#15263D"/>
-      <stop offset="1" stop-color="#0A1322"/>
-    </linearGradient>
-    <linearGradient id="win" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8AF9DB"/>
-      <stop offset="1" stop-color="#2BD4B0"/>
-    </linearGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#4EF0C2" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#4EF0C2" stop-opacity="0.9"/>
-      <stop offset="1" stop-color="#4EF0C2" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="fd-logo-title fd-logo-desc">
+  <title id="fd-logo-title">fleetdeck</title>
+  <desc id="fd-logo-desc">Flat square fleetdeck logo with staggered worktree bars on dark slate background.</desc>
 
-  <rect x="1" y="1" width="638" height="198" rx="28" fill="url(#bg)" stroke="#1E2E47" stroke-width="2"/>
-  <rect x="64" y="1.5" width="180" height="2" rx="1" fill="url(#shine)" opacity="0.55"/>
+  <rect x="0.5" y="0.5" width="511" height="511" rx="8" fill="#15171A" stroke="#2B2F36" stroke-width="1"/>
 
-  <!-- Icon: five agent lanes on a deck, middle lane crowned -->
-  <rect x="34" y="34" width="132" height="132" rx="30" fill="url(#icon-bg)" stroke="#2B415F" stroke-width="2"/>
-  <path d="M64 39 H136" stroke="#5D86B5" stroke-width="2" stroke-linecap="round" opacity="0.4"/>
+  <g transform="translate(156, 84)">
+    <rect x="0" y="0" width="200" height="200" rx="20" fill="#20242A" stroke="#343A44" stroke-width="2"/>
+    <rect x="44" y="54" width="68" height="20" rx="4" fill="#8B94A3"/>
+    <rect x="44" y="90" width="112" height="20" rx="4" fill="#49B079"/>
+    <rect x="44" y="126" width="50" height="20" rx="4" fill="#8B94A3"/>
+  </g>
 
-  <circle cx="100" cy="48" r="22" fill="#4EF0C2" opacity="0.1"/>
-  <rect x="60" y="91" width="12" height="36" rx="6" fill="#56C8FF"/>
-  <rect x="77" y="79" width="12" height="48" rx="6" fill="#8A9BFF"/>
-  <rect x="111" y="85" width="12" height="42" rx="6" fill="#FFB454"/>
-  <rect x="128" y="99" width="12" height="28" rx="6" fill="#FF7D98"/>
-  <rect x="94" y="63" width="12" height="64" rx="6" fill="url(#win)"/>
-  <rect x="95.5" y="67" width="2.5" height="54" rx="1.25" fill="#DFFFF5" opacity="0.45"/>
-
-  <polygon points="100,37 110,48 100,59 90,48" fill="#B9FFEA"/>
-  <polygon points="100,42.5 105,48 100,53.5 95,48" fill="#0F3B33"/>
-
-  <rect x="56" y="131" width="88" height="5" rx="2.5" fill="#3A567D"/>
-  <circle cx="56" cy="133.5" r="4" fill="#4A6B96"/>
-  <circle cx="144" cy="133.5" r="4" fill="#4A6B96"/>
-
-  <!-- Wordmark -->
-  <text x="188" y="107" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="72" font-weight="800" letter-spacing="-2.5" fill="#F6F9FD">fleet<tspan fill="#4EF0C2">deck</tspan></text>
-  <text x="192" y="147" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="21" font-weight="500" letter-spacing="0.2" fill="#A9BCD4">One task. Five agents. One winner.</text>
+  <text x="256" y="366" text-anchor="middle" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" letter-spacing="-1.8" fill="#F2F4F7">fleetdeck</text>
+  <text x="256" y="408" text-anchor="middle" font-family="'Segoe UI', -apple-system, Helvetica, Arial, sans-serif" font-size="16" fill="#8A93A2">One task. Five agents. One winner.</text>
 </svg>
