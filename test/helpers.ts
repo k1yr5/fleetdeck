@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ function tempBase(): string {
 }
 
 export function makeTempDir(prefix: string): string {
-  return mkdtempSync(path.join(tempBase(), `fleetdeck-${prefix}-`));
+  return realpathSync.native(mkdtempSync(path.join(tempBase(), `fleetdeck-${prefix}-`)));
 }
 
 export function cleanupDir(dir: string): void {
@@ -58,7 +58,7 @@ export function initGitRepo(dir: string, message = 'initial commit'): string {
 
 /** Create a temp git repo from a map of relative file paths -> UTF-8 contents. */
 export function repoFromFiles(prefix: string, files: Record<string, string>, message = 'initial commit'): FixtureRepo {
-  const dir = mkdtempSync(path.join(tempBase(), `fleetdeck-${prefix}-`));
+  const dir = realpathSync.native(mkdtempSync(path.join(tempBase(), `fleetdeck-${prefix}-`)));
   for (const [relative, content] of Object.entries(files)) {
     const target = path.join(dir, relative);
     mkdirSync(path.dirname(target), { recursive: true });
