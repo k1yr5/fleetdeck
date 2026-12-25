@@ -1,0 +1,16 @@
+{
+  "name": "opencode",
+  "command": "opencode",
+  "command_windows": "opencode.cmd",
+  "args": ["run", "{prompt}"],
+  "prompt_mode": "arg",
+  "timeout_seconds": 900,
+  "env_passthrough": [
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "GEMINI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "OPENCODE_CONFIG"
+  ],
+  "notes": "OpenCode in non-interactive mode. opencode run sends a single message and exits. fleetdeck's built-in opencode adapter runs this exact invocation, so listing opencode in --agents is enough. The provider and model come from your OpenCode config or stored auth (opencode auth login), so the env_passthrough keys are only needed when you authenticate through environment variables. Append --model provider/model to args (or to an --agent opencode override) to pin a model for repeatable fleet runs. POSIX command: opencode. Windows command: opencode.cmd from the npm package (opencode-ai); native, Scoop, and Chocolatey installs expose opencode.exe instead."
+}

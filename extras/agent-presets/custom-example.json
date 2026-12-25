@@ -1,0 +1,10 @@
+{
+  "name": "custom-example",
+  "command": "my-agent",
+  "command_windows": "my-agent.cmd",
+  "args": ["--non-interactive", "--workdir", "{worktree}"],
+  "prompt_mode": "stdin",
+  "timeout_seconds": 600,
+  "env_passthrough": ["MY_AGENT_API_KEY"],
+  "notes": "Template for any CLI that does not ship as a preset. Copy this file, rename it after your tool, and replace the command, args, and env allowlist. prompt_mode \"stdin\" records that the CLI reads the task prompt from standard input, which avoids command-line length limits and keeps the prompt out of process listings. fleetdeck's custom agent templates do not feed stdin directly: wrap the CLI in a small launcher that takes the prompt as its argument and forwards it on stdin, then pass --agent myagent=\"<launcher> {prompt}\" (with {prompt} shell-quoted by fleetdeck). The agent already starts inside its own worktree, so --workdir {worktree} is optional here; it is included to show the {worktree} placeholder. Exit code 0 means success and any other exit code marks the agent as failed. POSIX command: my-agent. Windows command: my-agent.cmd is a stand-in, so replace it with your tool's real .cmd shim or .exe binary."
+}

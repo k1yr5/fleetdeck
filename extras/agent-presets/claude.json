@@ -1,0 +1,16 @@
+{
+  "name": "claude",
+  "command": "claude",
+  "command_windows": "claude.cmd",
+  "args": ["-p", "{prompt}", "--permission-mode", "acceptEdits"],
+  "prompt_mode": "arg",
+  "timeout_seconds": 900,
+  "env_passthrough": [
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "ANTHROPIC_BASE_URL",
+    "CLAUDE_CODE_USE_BEDROCK",
+    "CLAUDE_CODE_USE_VERTEX"
+  ],
+  "notes": "Claude Code in headless mode. -p prints the result and exits; --permission-mode acceptEdits lets the agent edit files in its worktree without interactive prompts. Shell commands such as test runs still need an allow rule (for example adding --allowedTools Bash) or bypassPermissions, which removes approvals entirely and belongs only in a sandbox. fleetdeck's built-in claude adapter runs with --dangerously-skip-permissions; apply this narrower preset instead with --agent claude=\"claude -p {prompt} --permission-mode acceptEdits\" (claude.cmd on Windows). A subscription login (claude / claude setup-token) is reused without environment variables, so env_passthrough is optional. POSIX command: claude. Windows command: claude.cmd from the npm package (the native installer exposes claude.exe)."
+}

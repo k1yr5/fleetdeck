@@ -1,0 +1,17 @@
+{
+  "name": "aider",
+  "command": "aider",
+  "command_windows": "aider.exe",
+  "args": ["--message", "{prompt}", "--yes", "--no-auto-commits"],
+  "prompt_mode": "arg",
+  "timeout_seconds": 1200,
+  "env_passthrough": [
+    "ANTHROPIC_API_KEY",
+    "OPENAI_API_KEY",
+    "DEEPSEEK_API_KEY",
+    "GEMINI_API_KEY",
+    "OPENROUTER_API_KEY",
+    "AIDER_MODEL"
+  ],
+  "notes": "Aider in one-shot mode. --message sends a single request and exits, --yes accepts Aider's own confirmation prompts, and --no-auto-commits leaves changes uncommitted in the worktree (Aider commits by default, so keep that flag; fleetdeck snapshots the worktree itself). Aider has no built-in adapter, so add it to a fleet with --agent aider=\"aider --message {prompt} --yes --no-auto-commits\" and list aider in --agents. Pick a model with AIDER_MODEL or by adding --model provider/model to the template. POSIX command: aider (pipx, uv, or pip console script). Windows command: aider.exe from the same installers."
+}

@@ -1,0 +1,150 @@
+name: Bug report
+description: Something in fleetdeck broke, hung, or did not do what the documentation says.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a report. Before you start:
+
+        - Search existing issues so we do not chase duplicates.
+        - Redact API keys, tokens, and private repository contents from logs, run state, and configs before pasting them here.
+        - If you think you found a security vulnerability, do **not** open a public issue. Follow the private process in [SECURITY.md](https://github.com/fleetdeck/fleetdeck/blob/main/SECURITY.md) instead.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched existing issues and this has not been reported yet.
+          required: true
+        - label: I removed secrets, tokens, and private data from everything pasted below.
+          required: true
+        - label: This is not a security vulnerability (those go through the private process in SECURITY.md).
+          required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior, including the exact error message or exit code if there is one.
+      placeholder: "Example: the judge reports 0 changed files for the claude agent even though its worktree contains edits."
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest sequence that triggers the problem. Include the fleetdeck command, the task prompt, and the relevant parts of your fleetdeck configuration.
+      placeholder: |
+        1. Configure agents A and B (for example with --agents or --agent)
+        2. Run the fleet run with prompt "..."
+        3. Inspect the result with fleetdeck status <runId> (and fleetdeck judge <runId> if judging is involved)
+        4. Observe ...
+      render: markdown
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      description: Where did fleetdeck run? If the bug involves Windows, a .cmd shim, or line endings, mention it under "What happened?".
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+        - WSL (Windows Subsystem for Linux)
+        - Other (please specify under "What happened?")
+    validations:
+      required: true
+
+  - type: input
+    id: os_details
+    attributes:
+      label: OS version and architecture
+      description: Include the release and CPU architecture so we can reproduce platform-specific issues.
+      placeholder: "Windows 11 24H2 x64, Ubuntu 24.04 arm64, macOS 15.2 x64, WSL2 on Windows 11 ..."
+    validations:
+      required: true
+
+  - type: input
+    id: fleetdeck_version
+    attributes:
+      label: fleetdeck version
+      description: Output of `fleetdeck --version`, or the version from package.json if you run from a source checkout.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js version
+      description: Output of `node --version`. Add your package manager and version if you think it matters.
+      placeholder: "v20.18.1"
+    validations:
+      required: true
+
+  - type: input
+    id: agent_cli
+    attributes:
+      label: Agent CLI(s) involved
+      description: Which agents were in the fleet? Use the configured agent name or command (for example claude, codex, opencode, gemini, sim, echo, or your custom command).
+      placeholder: "claude, sim"
+    validations:
+      required: true
+
+  - type: input
+    id: agent_version
+    attributes:
+      label: Agent CLI version(s)
+      description: Output of `<agent> --version` for each agent listed above.
+      placeholder: "claude 2.x.y; sim (bundled with fleetdeck)"
+    validations:
+      required: true
+
+  - type: input
+    id: run_id
+    attributes:
+      label: runId
+      description: The runId that fleetdeck printed for the affected run. It identifies the run directory with the per-agent logs, patches, and worktrees under .fleetdeck/runs/<runId>. Write "n/a" if the bug happens before a run is created.
+      placeholder: "Paste the runId exactly as fleetdeck printed it"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and run state excerpt
+      description: Relevant output from the run, the affected agent's JSONL log, and any judge output. Redact secrets and private paths.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: config
+    attributes:
+      label: fleetdeck configuration (redacted)
+      description: Agent names, --agent templates, presets, and options in use. Replace keys and tokens with <redacted>.
+      render: json
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Workarounds you tried, whether a sim-only fleet reproduces the problem, whether it happens on every run, links to related issues.
+    validations:
+      required: false

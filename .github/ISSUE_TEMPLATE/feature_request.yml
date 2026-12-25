@@ -1,0 +1,123 @@
+name: Feature request
+description: Suggest a new capability, adapter, CLI improvement, or documentation change for fleetdeck.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape fleetdeck. Tell us about the problem first, then the solution you have in mind.
+        For a new agent CLI integration, the **Agent adapter or preset** template captures the details we need.
+        Security issues should never be filed here; see [SECURITY.md](https://github.com/fleetdeck/fleetdeck/blob/main/SECURITY.md).
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched existing issues and this idea has not been proposed yet.
+          required: true
+        - label: This request is not a security vulnerability report.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the workflow that is painful or impossible today. Concrete examples help more than abstract wishes.
+      placeholder: "Example: when I run six agents on a large refactor I cannot tell which worktree still has a running process after I close the terminal."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What should fleetdeck do? Describe the behavior, flags, or output you expect.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other tools, flags, or workarounds you tried, and why they are not enough.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of fleetdeck does this touch? Pick all that apply.
+      multiple: true
+      options:
+        - CLI and run orchestration
+        - Agent adapters and presets
+        - Judging, ranking, and merging
+        - Git worktree handling
+        - Cross-platform behavior (Windows / POSIX)
+        - Documentation, examples, and extras
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Example usage or config sketch
+      description: Optional. Show the command, output, or config you would like to write.
+      render: text
+    validations:
+      required: false
+
+  - type: input
+    id: fleetdeck_version
+    attributes:
+      label: fleetdeck version
+      description: Output of `fleetdeck --version` (or the version in package.json).
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js version
+      description: Output of `node --version`.
+      placeholder: "v20.18.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+        - WSL (Windows Subsystem for Linux)
+        - Other / several of these
+    validations:
+      required: true
+
+  - type: input
+    id: agent_cli
+    attributes:
+      label: Agent CLI(s) and version(s) you use
+      description: Which coding-agent CLIs does your fleet run today? Include versions if the request is adapter-related.
+      placeholder: "codex 0.x.y, opencode 1.x.y, sim"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be willing to open a pull request for this.
+          required: false
+        - label: I would be willing to test a proposed change against my agent CLIs.
+          required: false

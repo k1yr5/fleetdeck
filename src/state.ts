@@ -1,0 +1,156 @@
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { FleetError } from './errors.js';
+import type { FleetState, RunRecord, RunSummary } from './types.js';
+import { atomicWriteJsonSync, makeRunId, nowIso } from './util.js';
+
+export function emptyState(): FleetState {
+  return { version: 1, updatedAt: nowIso(), runs: {} };
+}
+
+/**
+ * JSON-file state store rooted at `<repo>/.fleetdeck`.
+ *
+ * Every write goes through temp-file + fsync + atomic rename, so a crash or a
+ * concurrent dashboard read never sees a truncated state.json.
+ */
+export class StateStore {
+  readonly repoRoot: string;
+  readonly fleetDir: string;
+  readonly stateFile: string;
+  readonly runsDir: string;
+
+  constructor(repoRoot: string) {
+    this.repoRoot = path.resolve(repoRoot);
+    this.fleetDir = path.join(this.repoRoot, '.fleetdeck');
+    this.stateFile = path.join(this.fleetDir, 'state.json');
+    this.runsDir = path.join(this.fleetDir, 'runs');
+  }
+
+  runDir(runId: string): string {
+    return path.join(this.runsDir, runId);
+  }
+
+  logsDir(runId: string): string {
+    return path.join(this.runDir(runId), 'logs');
+  }
+
+  diffsDir(runId: string): string {
+    return path.join(this.runDir(runId), 'diffs');
+  }
+
+  logFile(runId: string, agentId: string): string {
+    return path.join(this.logsDir(runId), `${agentId}.jsonl`);
+  }
+
+  patchFile(runId: string, agentId: string): string {
+    return path.join(this.diffsDir(runId), `${agentId}.patch`);
+  }
+
+  worktreeDir(runId: string, agentId: string): string {
+    return path.join(this.runDir(runId), agentId);
+  }
+
+  hasState(): boolean {
+    return existsSync(this.stateFile);
+  }
+
+  load(): FleetState {
+    if (!existsSync(this.stateFile)) return emptyState();
+    let raw: string;
+    try {
+      raw = readFileSync(this.stateFile, 'utf8');
+    } catch (error) {
+      throw new FleetError(`Could not read state file ${this.stateFile}: ${(error as Error).message}`);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (error) {
+      throw new FleetError(
+        `State file is not valid JSON: ${this.stateFile} (${(error as Error).message}). ` +
+          `Move it aside to reset fleetdeck state; run artifacts under .fleetdeck/runs are kept.`,
+      );
+    }
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      (parsed as FleetState).version !== 1 ||
+      typeof (parsed as FleetState).runs !== 'object' ||
+      (parsed as FleetState).runs === null
+    ) {
+      throw new FleetError(`Unsupported or corrupt fleetdeck state file: ${this.stateFile}`);
+    }
+    const state = parsed as FleetState;
+    if (!state.updatedAt) state.updatedAt = nowIso();
+    return state;
+  }
+
+  save(state: FleetState): void {
+    state.updatedAt = nowIso();
+    atomicWriteJsonSync(this.stateFile, state);
+  }
+
+  /** Load, mutate, and atomically persist state. Synchronous so mutations cannot interleave. */
+  update(mutator: (state: FleetState) => void): FleetState {
+    const state = this.load();
+    mutator(state);
+    this.save(state);
+    return state;
+  }
+
+  /** Reserve a fresh run id that does not collide with state or an existing directory. */
+  nextRunId(): string {
+    const state = this.load();
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const id = makeRunId();
+      if (!state.runs[id] && !existsSync(this.runDir(id))) return id;
+    }
+    throw new FleetError('Could not allocate a unique run id. Try again.');
+  }
+
+  ensureRunArtifactDirs(runId: string): void {
+    mkdirSync(this.logsDir(runId), { recursive: true });
+    mkdirSync(this.diffsDir(runId), { recursive: true });
+  }
+}
+
+export function resolveRunId(state: FleetState, input: string): string {
+  const wanted = input.trim();
+  if (!wanted) throw new FleetError('Run id must not be empty.');
+  if (state.runs[wanted]) return wanted;
+  const matches = Object.keys(state.runs).filter((id) => id.startsWith(wanted));
+  if (matches.length === 1) return matches[0]!;
+  if (matches.length > 1) {
+    throw new FleetError(`Ambiguous run id "${wanted}" matches: ${matches.sort().join(', ')}`);
+  }
+  throw new FleetError(`Run not found: ${wanted}. Run "fleetdeck status" to list runs.`);
+}
+
+export function sortRunsNewestFirst(runs: RunRecord[]): RunRecord[] {
+  return [...runs].sort((a, b) => {
+    if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
+    return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+  });
+}
+
+export function summarizeRun(run: RunRecord): RunSummary {
+  const agents = run.agentOrder.map((id) => run.agents[id]).filter((a): a is NonNullable<typeof a> => Boolean(a));
+  const completed = agents.filter(
+    (agent) => agent.status === 'completed' || agent.status === 'failed' || agent.status === 'timed_out',
+  ).length;
+  const winnerEntry = run.results?.entries.find((entry) => entry.agentId === run.winner);
+  return {
+    id: run.id,
+    task: run.task,
+    status: run.status,
+    repoName: run.repoName,
+    createdAt: run.createdAt,
+    updatedAt: run.updatedAt,
+    agentCount: agents.length,
+    completedCount: completed,
+    winner: run.winner ?? null,
+    mergedAgent: run.merged?.agentId ?? null,
+    winnerScore: winnerEntry?.score ?? null,
+  };
+}

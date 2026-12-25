@@ -1,0 +1,10 @@
+{
+  "name": "codex",
+  "command": "codex",
+  "command_windows": "codex.cmd",
+  "args": ["exec", "--full-auto", "{prompt}"],
+  "prompt_mode": "arg",
+  "timeout_seconds": 1200,
+  "env_passthrough": ["OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_HOME"],
+  "notes": "OpenAI Codex CLI in non-interactive mode. codex exec runs one task and exits. --full-auto selects the workspace-write sandbox with approval prompts disabled so the agent can edit its worktree and run commands; drop it if you want stricter approvals. fleetdeck's built-in codex adapter runs this exact invocation, so listing codex in --agents is enough. Sign in once with codex login, or export OPENAI_API_KEY. POSIX command: codex. Windows command: codex.cmd from the npm package (@openai/codex), or codex.exe if you installed the native binary; use whichever your installer created."
+}

@@ -1,0 +1,19 @@
+{
+  "sim": [
+    {
+      "file": "src/cart.js",
+      "find": "return total - item.price * item.qty;",
+      "replace": "return total + item.price * item.qty;"
+    },
+    {
+      "file": "test/cart.test.js",
+      "content": "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { applyDiscount, cartTotal } from '../src/cart.js';\n\ntest('cartTotal adds price times quantity for every item', () => {\n  const items = [\n    { name: 'keyboard', price: 10, qty: 2 },\n    { name: 'mouse', price: 5, qty: 1 },\n  ];\n  assert.equal(cartTotal(items), 25);\n});\n\ntest('cartTotal returns 0 for an empty cart', () => {\n  assert.equal(cartTotal([]), 0);\n});\n\ntest('cartTotal does not mutate its input', () => {\n  const items = Object.freeze([{ name: 'cable', price: 7, qty: 3 }]);\n  assert.equal(cartTotal(items), 21);\n});\n\ntest('applyDiscount handles boundaries', () => {\n  assert.equal(applyDiscount(200, 0), 200);\n  assert.equal(applyDiscount(200, 15), 170);\n  assert.equal(applyDiscount(200, 100), 0);\n  assert.throws(() => applyDiscount(200, 101), RangeError);\n});\n"
+    }
+  ],
+  "echo": [
+    {
+      "file": "ECHO_PLAN.md",
+      "content": "# Echo candidate plan\n\nTask received. The echo adapter records a plan and intentionally makes no code changes.\n\n- Inspect `src/cart.js`\n- Check the sign in `cartTotal`\n- Re-run `npm test`\n"
+    }
+  ]
+}

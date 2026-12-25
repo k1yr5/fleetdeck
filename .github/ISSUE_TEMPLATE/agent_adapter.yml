@@ -1,0 +1,176 @@
+name: Agent adapter or preset
+description: Report a broken agent adapter or preset, or propose a new coding-agent CLI integration.
+title: "[Adapter]: "
+labels: ["adapter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for anything that plugs a coding-agent CLI into fleetdeck: the built-in adapters, the `sim` adapter, and the optional presets in `extras/agent-presets/`.
+
+        Agent adapters execute third-party commands with your user's privileges, so include the exact invocation you tested. Redact tokens, keys, and private paths. Security problems (including a preset that leaks environment variables or runs unexpected commands) go through [SECURITY.md](https://github.com/fleetdeck/fleetdeck/blob/main/SECURITY.md), not this form.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched existing issues and this adapter problem has not been reported yet.
+          required: true
+        - label: I removed secrets, tokens, and private data from everything pasted below.
+          required: true
+        - label: This is not a security vulnerability report.
+          required: true
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of adapter issue is this?
+      options:
+        - An existing adapter or preset does not work
+        - A built-in adapter does not work (claude, codex, opencode, gemini, sim, echo)
+        - Request for a new agent CLI adapter or preset
+        - Adapter documentation is wrong or incomplete
+    validations:
+      required: true
+
+  - type: input
+    id: adapter_name
+    attributes:
+      label: Adapter or preset name
+      description: The agent id used in your fleetdeck configuration (or the built-in name), or the name you propose for a new one.
+      placeholder: "claude, codex, opencode, gemini, sim, echo, aider, or a new agent name"
+    validations:
+      required: true
+
+  - type: input
+    id: agent_cli
+    attributes:
+      label: Agent CLI and version
+      description: The executable fleetdeck invoked (or should invoke) and the output of `<agent> --version`.
+      placeholder: "codex 0.x.y (installed via npm), opencode 1.x.y, aider 0.x.y"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: prompt_mode
+    attributes:
+      label: How is the prompt passed to the agent?
+      description: Pick the mode the adapter or preset uses, or the one you need.
+      options:
+        - arg (prompt passed on the command line)
+        - stdin (prompt written to the agent's standard input)
+        - Both modes work
+        - Not sure
+    validations:
+      required: true
+
+  - type: input
+    id: fleetdeck_version
+    attributes:
+      label: fleetdeck version
+      description: Output of `fleetdeck --version`, or the version from package.json.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: node_version
+    attributes:
+      label: Node.js version
+      description: Output of `node --version`.
+      placeholder: "v20.18.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      description: If the problem is specific to Windows shims (.cmd, .exe, PowerShell) or to POSIX shells, say so under "Actual behavior".
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS
+        - Linux
+        - WSL (Windows Subsystem for Linux)
+        - Other (please specify under "Actual behavior")
+    validations:
+      required: true
+
+  - type: input
+    id: os_details
+    attributes:
+      label: OS version and architecture
+      placeholder: "Windows 11 24H2 x64, Ubuntu 24.04 arm64, macOS 15.2 x64, WSL2 on Windows 11 ..."
+    validations:
+      required: true
+
+  - type: input
+    id: run_id
+    attributes:
+      label: runId
+      description: The runId printed for the run where the adapter failed. It points us to the run directory (.fleetdeck/runs/<runId>) with logs, patches, and worktree state. Write "n/a" for new adapter requests or if no run was created.
+      placeholder: "Paste the runId exactly as fleetdeck printed it, or n/a"
+    validations:
+      required: true
+
+  - type: textarea
+    id: invocation
+    attributes:
+      label: Working command line
+      description: The command and arguments you ran manually that work (or the ones you expect fleetdeck to run). Include how the CLI is told to run non-interactively, which flags allow file edits or shell commands, and how it reports success. Redact tokens.
+      placeholder: |
+        POSIX:   my-agent --yes "fix the failing test"
+        Windows: my-agent.cmd --yes "fix the failing test"
+        fleetdeck: --agent myagent="my-agent --yes {prompt}"
+        Exit code 0 on success; edits files in the current directory.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should fleetdeck and the adapter do with this CLI?
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? Include the exact error, exit code, timeout, or empty diff you observed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Adapter logs and run state excerpt
+      description: The captured command line, the agent's JSONL log excerpt, and relevant fields from .fleetdeck/state.json. Redact secrets and private paths.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: preset_json
+    attributes:
+      label: Preset JSON
+      description: If you have a working agent preset, paste it here. Keys used by extras/agent-presets are name, command, args, prompt_mode, timeout_seconds, env_passthrough, and notes (plus command_windows where the Windows command differs).
+      render: json
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: adapter_checks
+    attributes:
+      label: Adapter checklist
+      options:
+        - label: I verified the command manually in a git worktree, outside fleetdeck.
+          required: false
+        - label: With the same fleetdeck build, the bundled sim adapter still runs and merges correctly on my machine.
+          required: false
+        - label: I noted any Windows (.cmd/.exe shim) and POSIX command differences above.
+          required: false

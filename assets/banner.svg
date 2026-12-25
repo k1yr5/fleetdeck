@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="banner-title banner-desc">
+  <title id="banner-title">fleetdeck — One task. Five agents. One winner.</title>
+  <desc id="banner-desc">fleetdeck banner: the wordmark and tagline sit beside a live run scoreboard where five agents are ranked, codex wins with 59.1, gemini fails tests and a custom agent times out.</desc>
+  <defs>
+    <linearGradient id="banner-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0A1220"/>
+      <stop offset="0.55" stop-color="#070C16"/>
+      <stop offset="1" stop-color="#081321"/>
+    </linearGradient>
+    <radialGradient id="glow-mint" cx="0.86" cy="0.1" r="0.62">
+      <stop offset="0" stop-color="#2BD4B0" stop-opacity="0.24"/>
+      <stop offset="0.55" stop-color="#2BD4B0" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#2BD4B0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-blue" cx="0.08" cy="0.95" r="0.55">
+      <stop offset="0" stop-color="#4C7BFF" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#4C7BFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="word-fade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4EF0C2" stop-opacity="0"/>
+      <stop offset="0.45" stop-color="#4EF0C2" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#4EF0C2" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="winner-row" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#102F2A"/>
+      <stop offset="1" stop-color="#0D2527"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#16243A" stroke-width="1"/>
+    </pattern>
+    <clipPath id="frame">
+      <rect x="1" y="1" width="1278" height="318" rx="28"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect x="0" y="0" width="1280" height="320" fill="url(#banner-bg)"/>
+    <rect x="0" y="0" width="1280" height="320" fill="url(#grid)" opacity="0.55"/>
+    <rect x="0" y="0" width="1280" height="320" fill="url(#glow-mint)"/>
+    <rect x="0" y="0" width="1280" height="320" fill="url(#glow-blue)"/>
+
+    <!-- Subtle five-lane motif on the far right edge -->
+    <g opacity="0.5">
+      <path d="M1160 0 L1210 320" stroke="#56C8FF" stroke-width="2" opacity="0.28"/>
+      <path d="M1182 0 L1218 320" stroke="#8A9BFF" stroke-width="2" opacity="0.28"/>
+      <path d="M1204 0 L1226 320" stroke="#4EF0C2" stroke-width="2" opacity="0.42"/>
+      <path d="M1226 0 L1234 320" stroke="#FFB454" stroke-width="2" opacity="0.28"/>
+      <path d="M1248 0 L1242 320" stroke="#FF7D98" stroke-width="2" opacity="0.28"/>
+    </g>
+
+    <rect x="34" y="1.5" width="230" height="2" rx="1" fill="url(#word-fade)" opacity="0.7"/>
+
+    <!-- Left: brand and message -->
+    <circle cx="80" cy="67" r="8" fill="#4EF0C2" opacity="0.16"/>
+    <circle cx="80" cy="67" r="3.5" fill="#4EF0C2"/>
+    <text x="96" y="72" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="14" font-weight="600" letter-spacing="2.6" fill="#8FA8C6">LOCAL-FIRST PARALLEL AGENT RUNNER</text>
+
+    <text x="64" y="182" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="112" font-weight="800" letter-spacing="-4" fill="#F6F9FD">fleet<tspan fill="#4EF0C2">deck</tspan></text>
+
+    <text x="70" y="234" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="31" font-weight="600" letter-spacing="-0.2" fill="#E3ECF8">One task. Five agents. One winner.</text>
+
+    <!-- Agent legend -->
+    <g font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="14" fill="#8FA5C1">
+      <circle cx="76" cy="268" r="3.5" fill="#56C8FF"/>
+      <text x="86" y="273">claude</text>
+      <circle cx="160" cy="268" r="3.5" fill="#8A9BFF"/>
+      <text x="170" y="273">codex</text>
+      <circle cx="236" cy="268" r="3.5" fill="#4EF0C2"/>
+      <text x="246" y="273">opencode</text>
+      <circle cx="337" cy="268" r="3.5" fill="#FFB454"/>
+      <text x="347" y="273">gemini</text>
+      <circle cx="421" cy="268" r="3.5" fill="#FF7D98"/>
+      <text x="431" y="273">custom</text>
+    </g>
+
+    <!-- Right: live run scoreboard -->
+    <rect x="788" y="43" width="448" height="248" rx="18" fill="#02060C" opacity="0.45"/>
+    <rect x="776" y="36" width="448" height="248" rx="18" fill="#0B1526" stroke="#24364F" stroke-width="1.5"/>
+
+    <circle cx="800" cy="58" r="4" fill="#FF6B82"/>
+    <circle cx="814" cy="58" r="4" fill="#FFB454"/>
+    <circle cx="828" cy="58" r="4" fill="#4EF0C2"/>
+    <text x="846" y="63" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="12.5" fill="#93A9C4">fleetdeck run / billing-retry</text>
+
+    <rect x="1128" y="46" width="78" height="24" rx="12" fill="#0E2B27" stroke="#236157" stroke-width="1"/>
+    <circle cx="1141" cy="58" r="3" fill="#4EF0C2"/>
+    <text x="1150" y="62" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="11" font-weight="700" letter-spacing="1.2" fill="#8AF9DB">LIVE</text>
+
+    <line x1="794" y1="75" x2="1206" y2="75" stroke="#1B2C44" stroke-width="1"/>
+
+    <!-- Row: claude -->
+    <rect x="794" y="84" width="412" height="32" rx="9" fill="#0F1B2E" stroke="#1D2E46" stroke-width="1"/>
+    <circle cx="814" cy="100" r="4.5" fill="#56C8FF"/>
+    <text x="830" y="105" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#E8F0FA">claude</text>
+    <text x="986" y="104" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="12" fill="#8AA2BE">tests pass</text>
+    <text x="1188" y="105" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="14" font-weight="700" fill="#DCE8F7">57.0</text>
+
+    <!-- Row: codex (winner) -->
+    <rect x="792" y="120" width="416" height="36" rx="10" fill="url(#winner-row)" stroke="#4EF0C2" stroke-width="1.5"/>
+    <circle cx="814" cy="138" r="5" fill="#4EF0C2"/>
+    <circle cx="814" cy="138" r="9" fill="#4EF0C2" opacity="0.16"/>
+    <text x="830" y="143" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="700" fill="#F2FFFB">codex</text>
+    <text x="986" y="142" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="12" fill="#8AF9DB">tests pass</text>
+    <text x="1188" y="143" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="15" font-weight="700" fill="#8AF9DB">59.1 ★</text>
+
+    <!-- Row: opencode -->
+    <rect x="794" y="162" width="412" height="32" rx="9" fill="#0F1B2E" stroke="#1D2E46" stroke-width="1"/>
+    <circle cx="814" cy="178" r="4.5" fill="#8A9BFF"/>
+    <text x="830" y="183" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#E8F0FA">opencode</text>
+    <text x="986" y="182" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="12" fill="#8AA2BE">tests pass</text>
+    <text x="1188" y="183" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="14" font-weight="700" fill="#DCE8F7">51.0</text>
+
+    <!-- Row: gemini -->
+    <rect x="794" y="200" width="412" height="32" rx="9" fill="#0F1B2E" stroke="#1D2E46" stroke-width="1"/>
+    <circle cx="814" cy="216" r="4.5" fill="#FFB454"/>
+    <text x="830" y="221" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#E8F0FA">gemini</text>
+    <text x="986" y="220" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="12" fill="#FF8FA5">tests fail</text>
+    <text x="1188" y="221" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="14" font-weight="700" fill="#FF8FA5">1.2</text>
+
+    <!-- Row: custom -->
+    <rect x="794" y="238" width="412" height="32" rx="9" fill="#0F1B2E" stroke="#1D2E46" stroke-width="1"/>
+    <circle cx="814" cy="254" r="4.5" fill="#FF7D98"/>
+    <text x="830" y="259" font-family="'Segoe UI', 'Inter', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="600" fill="#E8F0FA">custom</text>
+    <text x="986" y="258" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="12" fill="#FF8FA5">timed out</text>
+    <text x="1188" y="259" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="14" font-weight="700" fill="#FF8FA5">0.0</text>
+
+    <text x="792" y="303" text-anchor="start" font-family="ui-monospace, 'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="11.5" fill="#6F88A8">isolated worktrees · test-gated judging · one-command merge</text>
+  </g>
+
+  <rect x="1" y="1" width="1278" height="318" rx="28" fill="none" stroke="#1E2E47" stroke-width="2"/>
+</svg>

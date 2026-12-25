@@ -1,0 +1,15 @@
+{
+  "name": "gemini",
+  "command": "gemini",
+  "command_windows": "gemini.cmd",
+  "args": ["-p", "{prompt}", "--approval-mode", "auto_edit"],
+  "prompt_mode": "arg",
+  "timeout_seconds": 900,
+  "env_passthrough": [
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GOOGLE_CLOUD_PROJECT",
+    "GOOGLE_APPLICATION_CREDENTIALS"
+  ],
+  "notes": "Gemini CLI in headless mode. -p prints the response and exits. --approval-mode auto_edit auto-approves file edits only and keeps shell commands behind approval; switch to --approval-mode yolo when the agent must run tests unattended, and only inside a sandbox. fleetdeck's built-in gemini adapter runs with --yolo; apply this narrower preset instead with --agent gemini=\"gemini -p {prompt} --approval-mode auto_edit\" (gemini.cmd on Windows). Authenticate with GEMINI_API_KEY or GOOGLE_API_KEY, or reuse an interactive gemini login. POSIX command: gemini. Windows command: gemini.cmd from the npm package (@google/gemini-cli)."
+}

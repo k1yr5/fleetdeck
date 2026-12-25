@@ -1,0 +1,11 @@
+{
+  "name": "fleetdeck-demo-cart",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tiny buggy shopping-cart repo used by the fleetdeck quickstart.",
+  "scripts": {
+    "test": "node --test",
+    "lint": "node --check src/cart.js"
+  }
+}

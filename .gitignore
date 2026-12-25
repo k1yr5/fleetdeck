@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.fleetdeck/
+coverage/
+*.log
+*.tgz
+.DS_Store
+Thumbs.db
+.env
+.env.*
