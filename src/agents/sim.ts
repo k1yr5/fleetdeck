@@ -50,8 +50,14 @@ function resolveActionPath(worktree: string, file: string, label: string): { abs
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
     throw new Error(`${label}: file "${file}" escapes the worktree`);
   }
-  const first = relative.split(path.sep)[0];
-  if (first === '.git' || first === '.fleetdeck') {
+  // Case-insensitive and tolerant of trailing dots/spaces that Windows strips
+  // from path components, so `.GIT`, `.Fleetdeck.`, `.fleetdeck ` etc. are all
+  // refused on every platform.
+  const reserved = relative.split(path.sep).some((segment) => {
+    const normalized = segment.replace(/[. ]+$/g, '').toLowerCase();
+    return normalized === '.git' || normalized === '.fleetdeck';
+  });
+  if (reserved) {
     throw new Error(`${label}: refusing to edit reserved path "${file}"`);
   }
   return { absolute, relative: relative.split(path.sep).join('/') };

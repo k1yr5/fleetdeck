@@ -17,6 +17,8 @@ export interface RunProcessOptions {
   cwd: string;
   env?: NodeJS.ProcessEnv;
   shell?: boolean;
+  /** Pass args to the child exactly as provided (used for cmd.exe /s /c wrappers). */
+  windowsVerbatimArguments?: boolean;
   timeoutMs: number;
   onOutput?: (stream: OutputStream, line: string) => void;
   onSpawn?: (pid: number) => void;
@@ -106,6 +108,7 @@ export function runProcess(options: RunProcessOptions): Promise<ProcessResult> {
         cwd: options.cwd,
         env: options.env,
         shell: options.shell ?? false,
+        windowsVerbatimArguments: options.windowsVerbatimArguments ?? false,
         windowsHide: true,
         detached: process.platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -200,6 +203,40 @@ export function runProcess(options: RunProcessOptions): Promise<ProcessResult> {
         }
       }, options.timeoutMs);
     }
+  });
+}
+
+export interface WindowsCmdOptions {
+  commandLine: string;
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  timeoutMs: number;
+  onOutput?: (stream: OutputStream, line: string) => void;
+  onSpawn?: (pid: number) => void;
+}
+
+/**
+ * Run a cmd.exe command line with delayed expansion enabled (`/v:on`).
+ *
+ * Adapters reference untrusted values through `"!FLEETDECK_ARG_*!"` env
+ * variables (encoded with encodeCrtQuotedContent) instead of splicing them
+ * into the command string. Delayed expansion happens after cmd.exe has parsed
+ * quotes, percent variables and command separators, so newlines, `%VAR%`,
+ * quotes, backslashes and metacharacters arrive verbatim in argv. `/s /c` with
+ * the outer quote pair is the same invocation shape Node uses for shell:true.
+ */
+export function runWindowsCmdLine(options: WindowsCmdOptions): Promise<ProcessResult> {
+  const comspec = options.env.ComSpec || options.env.COMSPEC || process.env.ComSpec || 'cmd.exe';
+  return runProcess({
+    command: comspec,
+    args: ['/d', '/v:on', '/s', '/c', `"${options.commandLine}"`],
+    cwd: options.cwd,
+    env: options.env,
+    shell: false,
+    windowsVerbatimArguments: true,
+    timeoutMs: options.timeoutMs,
+    onOutput: options.onOutput,
+    onSpawn: options.onSpawn,
   });
 }
 

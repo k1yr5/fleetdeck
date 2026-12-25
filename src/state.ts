@@ -4,6 +4,32 @@ import { FleetError } from './errors.js';
 import type { FleetState, RunRecord, RunSummary } from './types.js';
 import { atomicWriteJsonSync, makeRunId, nowIso } from './util.js';
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Structural validation for state.json. Runs must be keyed objects with a
+ * string id; optional agents/agentOrder fields, when present, must be an
+ * object of objects / an array of strings. Unknown extra fields are kept for
+ * forward compatibility.
+ */
+function isValidState(value: unknown): value is FleetState {
+  if (!isPlainObject(value) || value.version !== 1 || !isPlainObject(value.runs)) return false;
+  for (const run of Object.values(value.runs)) {
+    if (!isPlainObject(run)) return false;
+    if (typeof run.id !== 'string' || run.id.length === 0) return false;
+    if (run.agents !== undefined) {
+      if (!isPlainObject(run.agents)) return false;
+      if (Object.values(run.agents).some((agent) => !isPlainObject(agent))) return false;
+    }
+    if (run.agentOrder !== undefined) {
+      if (!Array.isArray(run.agentOrder) || run.agentOrder.some((id) => typeof id !== 'string')) return false;
+    }
+  }
+  return true;
+}
+
 export function emptyState(): FleetState {
   return { version: 1, updatedAt: nowIso(), runs: {} };
 }
@@ -72,16 +98,10 @@ export class StateStore {
           `Move it aside to reset fleetdeck state; run artifacts under .fleetdeck/runs are kept.`,
       );
     }
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      (parsed as FleetState).version !== 1 ||
-      typeof (parsed as FleetState).runs !== 'object' ||
-      (parsed as FleetState).runs === null
-    ) {
+    if (!isValidState(parsed)) {
       throw new FleetError(`Unsupported or corrupt fleetdeck state file: ${this.stateFile}`);
     }
-    const state = parsed as FleetState;
+    const state = parsed;
     if (!state.updatedAt) state.updatedAt = nowIso();
     return state;
   }

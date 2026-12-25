@@ -153,11 +153,41 @@ export function atomicWriteJsonSync(file: string, value: unknown): void {
   atomicWriteFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-/** Quote a value for the platform shell. Used for custom command placeholders. */
+/**
+ * Escape a value so it survives MSVC/CRT argv parsing when placed between
+ * double quotes on a Windows command line. Backslashes before quotes and at
+ * the end of the value are doubled, and embedded quotes are backslash-escaped.
+ */
+export function encodeCrtQuotedContent(value: string): string {
+  let out = '';
+  let backslashes = 0;
+  for (const ch of value) {
+    if (ch === '\\') {
+      backslashes += 1;
+      continue;
+    }
+    if (ch === '"') {
+      out += `${'\\'.repeat(backslashes * 2 + 1)}"`;
+      backslashes = 0;
+      continue;
+    }
+    out += `${'\\'.repeat(backslashes)}${ch}`;
+    backslashes = 0;
+  }
+  out += '\\'.repeat(backslashes * 2);
+  return out;
+}
+
+/**
+ * Quote a value for shell use. POSIX uses single quotes. Windows produces a
+ * CRT-safe double-quoted token, but cmd.exe still expands `%VAR%` and splits
+ * newlines in raw command strings; fleetdeck's adapters therefore never embed
+ * task text directly in a cmd.exe command line (they use direct argv spawns or
+ * delayed-expansion environment references instead).
+ */
 export function shellQuote(value: string): string {
   if (process.platform === 'win32') {
-    // cmd.exe: double quotes preserve spaces and shell metacharacters.
-    return `"${value.replace(/"/g, '\\"')}"`;
+    return `"${encodeCrtQuotedContent(value)}"`;
   }
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }

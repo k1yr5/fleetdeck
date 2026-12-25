@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { FleetError } from './errors.js';
-import { deleteBranch, ensureFleetdeckExcluded, git, pruneWorktrees, removeWorktree } from './git.js';
+import { branchExists, deleteBranch, ensureFleetdeckExcluded, git, pruneWorktrees, removeWorktree } from './git.js';
 import { validateAgentId } from './util.js';
 
 export interface CreatedWorktree {
@@ -52,15 +52,38 @@ export class WorktreeManager {
     if (existsSync(worktree)) {
       throw new FleetError(`Worktree path already exists: ${worktree}`);
     }
+    // Never reuse or roll back a branch this call did not create: a stale
+    // fleet/<runId>/<agentId> branch may hold work from an earlier run.
+    if (await branchExists(this.repoRoot, branch)) {
+      throw new FleetError(
+        `Could not create worktree for agent "${agentId}": branch ${branch} already exists. ` +
+          `Delete it or start a new run; existing branch work was left untouched.`,
+      );
+    }
     mkdirSync(path.dirname(worktree), { recursive: true });
 
     const result = await git(['worktree', 'add', '-b', branch, worktree, baseCommit], this.repoRoot, {
       allowFail: true,
     });
     if (result.exitCode !== 0) {
-      // Roll back a partially created branch (or registration) without touching main.
+      // Roll back only a branch this failed call actually created at baseCommit.
       await git(['worktree', 'prune'], this.repoRoot, { allowFail: true });
-      await deleteBranch(this.repoRoot, branch);
+      const tip = await git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], this.repoRoot, {
+        allowFail: true,
+      });
+      const expected = await git(['rev-parse', '--verify', '--quiet', `${baseCommit}^{commit}`], this.repoRoot, {
+        allowFail: true,
+      });
+      const errorText = result.stderr || result.stdout;
+      const branchAlreadyExisted = /branch named .* already exists|already exists/i.test(errorText);
+      if (
+        !branchAlreadyExisted &&
+        tip.exitCode === 0 &&
+        expected.exitCode === 0 &&
+        tip.stdout.trim() === expected.stdout.trim()
+      ) {
+        await deleteBranch(this.repoRoot, branch);
+      }
       const detail = (result.stderr || result.stdout).trim() || 'git worktree add failed';
       throw new FleetError(`Could not create worktree for agent "${agentId}": ${detail}`);
     }
