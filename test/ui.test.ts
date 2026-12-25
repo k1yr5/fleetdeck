@@ -5,6 +5,7 @@ import test from 'node:test';
 import { runFleet } from '../src/runner.js';
 import type { RunRecord } from '../src/types.js';
 import { startUiServer } from '../src/ui/server.js';
+import { PAGE_HTML } from '../src/ui/page.js';
 import { demoRepo, gitSync } from './helpers.js';
 
 interface ApiSnapshot {
@@ -58,6 +59,20 @@ test('dashboard: embedded page, JSON state, SSE updates, logs/diff APIs, and mer
     assert.ok(!/https?:\/\//.test(html), 'dashboard page must not reference external URLs/CDNs');
     assert.ok(!/<script[^>]+src=/i.test(html));
     assert.ok(!/<link[^>]+href=["']https?:/i.test(html));
+    assert.equal(html, PAGE_HTML);
+
+    // HEAD advertises the GET body length (not 0) while sending no body.
+    const pageBytes = String(Buffer.byteLength(PAGE_HTML, 'utf8'));
+    for (const route of ['/', '/index.html']) {
+      const headRes: Response = await fetch(`${ui.url}${route}`, { method: 'HEAD' });
+      assert.equal(headRes.status, 200, route);
+      assert.equal(headRes.headers.get('content-length'), pageBytes, `${route} Content-Length`);
+      assert.equal(headRes.headers.get('content-type'), 'text/html; charset=utf-8');
+      assert.match(headRes.headers.get('content-security-policy') ?? '', /default-src 'none'/);
+      assert.equal(await headRes.text(), '', `${route} HEAD body must be empty`);
+    }
+    const postRoot = await fetch(`${ui.url}/`, { method: 'POST' });
+    assert.equal(postRoot.status, 405);
 
     // State API.
     const stateRes = await fetch(`${ui.url}/api/state`);

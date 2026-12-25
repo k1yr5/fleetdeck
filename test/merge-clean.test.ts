@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -9,7 +10,7 @@ import { judgeRun } from '../src/judge.js';
 import { mergeRun } from '../src/merge.js';
 import { runFleet } from '../src/runner.js';
 import { StateStore } from '../src/state.js';
-import { demoRepo, gitSync } from './helpers.js';
+import { demoRepo, gitSync, repoFromFiles } from './helpers.js';
 
 test('merge winner with a real merge commit, clean its worktree/branch, clean the rest, then purge', async () => {
   const repo = demoRepo('merge');
@@ -275,3 +276,94 @@ test('clean refuses an active run unless forced, and removes dirty worktrees lef
     repo.cleanup();
   }
 });
+
+test(
+  'clean --force on a live locked worktree reports an actionable FleetError, then succeeds once the agent exits',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    const repo = repoFromFiles('live-force-clean', {
+      'README.md': '# live force-clean probe\n',
+      'hang-agent.mjs': 'setTimeout(() => {}, 60000);\n',
+    });
+    let activeRun: ReturnType<typeof runFleet> | undefined;
+    let agentPid: number | undefined;
+    try {
+      activeRun = runFleet({
+        task: 'Live force-clean probe',
+        dir: repo.dir,
+        agents: ['hang'],
+        customAgents: { hang: 'node hang-agent.mjs' },
+        timeoutMs: 60_000,
+        autoJudge: false,
+      });
+
+      const store = new StateStore(repo.dir);
+      let runId = '';
+      const deadline = Date.now() + 15_000;
+      while (Date.now() < deadline) {
+        const state = store.load();
+        const running = Object.values(state.runs).find(
+          (candidate) => candidate.status === 'running' && candidate.agents.hang?.status === 'running',
+        );
+        const pid = running?.agents.hang?.pid;
+        if (running && typeof pid === 'number') {
+          runId = running.id;
+          agentPid = pid;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.ok(runId && agentPid, 'the hanging custom agent should reach running state with a pid');
+
+      // While node.exe is alive with its cwd inside the worktree, Windows locks the directory.
+      let cleanError: unknown;
+      try {
+        await cleanRun({ repoRoot: repo.dir, runId, force: true });
+      } catch (error) {
+        cleanError = error;
+      }
+      assert.ok(cleanError instanceof FleetError, `expected FleetError, got: ${String(cleanError)}`);
+      assert.match(cleanError.message, /Could not remove worktree at/);
+      assert.match(cleanError.message, /in use or locked/);
+      assert.match(cleanError.message, /Close any live agent, terminal, editor, browser or dashboard viewer/);
+      assert.match(cleanError.message, /retry "fleetdeck clean --force"/);
+      assert.doesNotMatch(cleanError.message, /EPERM, Permission denied:\s*'/);
+
+      const stillRunning = store.load().runs[runId]!;
+      assert.equal(stillRunning.status, 'running');
+      assert.equal(stillRunning.agents.hang?.status, 'running');
+      assert.equal(stillRunning.cleanedAt, undefined);
+
+      // Stop the live agent tree; the runner finishes and a retry removes the worktree and branch.
+      spawnSync('taskkill', ['/PID', String(agentPid), '/T', '/F'], {
+        windowsHide: true,
+        stdio: 'ignore',
+        timeout: 10_000,
+      });
+      const finished = await activeRun;
+      activeRun = undefined;
+      assert.equal(finished.status, 'failed');
+
+      const cleaned = await cleanRun({ repoRoot: repo.dir, runId, force: true });
+      assert.equal(cleaned.run.status, 'cleaned');
+      assert.equal(existsSync(stillRunning.agents.hang!.worktree), false);
+      assert.equal(cleaned.removed[0]?.worktreeRemoved, true);
+      assert.equal(cleaned.removed[0]?.branchDeleted, true);
+    } finally {
+      if (agentPid !== undefined) {
+        spawnSync('taskkill', ['/PID', String(agentPid), '/T', '/F'], {
+          windowsHide: true,
+          stdio: 'ignore',
+          timeout: 10_000,
+        });
+      }
+      if (activeRun) {
+        await Promise.race([
+          activeRun.catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 5000)),
+        ]);
+      }
+      repo.cleanup();
+    }
+  },
+);

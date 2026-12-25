@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import type { RunRecord } from '../src/types.js';
@@ -41,6 +41,67 @@ test('CLI: help, version, unknown commands, and non-git errors are clean', () =>
     assert.match(unknownAgent.stderr, /Unknown agent "nope"/);
   } finally {
     cleanupDir(notGit);
+  }
+});
+
+test('CLI: duplicate agent ids are rejected before work starts; one --agent definition may override a listed built-in', () => {
+  const repo = demoRepo('cli-dup');
+  try {
+    const duplicateInvocations: string[][] = [
+      ['run', 'Dup test', '--agents', 'sim,sim', '--no-judge', '--json'],
+      ['run', 'Dup test', '--agents', 'Sim,sim', '--no-judge', '--json'],
+      ['run', 'Dup test', '--agents', 'sim', '--agent', 'sim', '--no-judge', '--json'],
+      ['run', 'Dup test', '--agent', 'sim', '--agent', 'sim', '--no-judge', '--json'],
+      ['run', 'Dup test', '--agent', 'writer=node a.mjs {prompt}', '--agent', 'writer=node b.mjs {prompt}', '--no-judge', '--json'],
+      [
+        'run',
+        'Dup test',
+        '--agents',
+        'sim',
+        '--agent',
+        'sim=node a.mjs {prompt}',
+        '--agent',
+        'sim=node b.mjs {prompt}',
+        '--no-judge',
+        '--json',
+      ],
+    ];
+    for (const args of duplicateInvocations) {
+      const result = runCli(args, { cwd: repo.dir });
+      assert.notEqual(result.status, 0, `duplicate must fail: ${args.join(' ')}`);
+      assert.equal(result.stdout, '', `duplicate must not print JSON: ${args.join(' ')}`);
+      assert.match(result.stderr, /Duplicate agent id/, args.join(' '));
+    }
+    assert.equal(
+      existsSync(path.join(repo.dir, '.fleetdeck', 'state.json')),
+      false,
+      'rejected duplicate runs must fail before creating state or worktrees',
+    );
+
+    // One custom definition can override a built-in that was listed in --agents, preserving fleet order.
+    const script = path.join(repo.dir, 'override.mjs');
+    writeFileSync(
+      script,
+      "import { writeFileSync } from 'node:fs';\nwriteFileSync('OVERRIDE.txt', 'overridden ' + (process.argv[2] ?? '') + '\\n');\n",
+      'utf8',
+    );
+    gitSync(['add', '-A'], repo.dir);
+    gitSync(['commit', '-m', 'add override probe'], repo.dir);
+    const template = `"${process.execPath}" "${script}" {prompt}`;
+    const override = runCli(
+      ['run', 'Override echo', '--agents', 'sim,echo', '--agent', `echo=${template}`, '--no-judge', '--json'],
+      { cwd: repo.dir },
+    );
+    assert.equal(override.status, 0, override.stderr);
+    const record = parseJsonOutput<RunRecord>(override.stdout);
+    assert.deepEqual(record.agentOrder, ['sim', 'echo']);
+    assert.equal(record.agents.echo?.kind, 'custom');
+    assert.equal(record.agents.echo?.command, template);
+    assert.equal(record.agents.echo?.status, 'completed', record.agents.echo?.error);
+    assert.ok(record.agents.echo?.diff?.files.includes('OVERRIDE.txt'));
+    assert.equal(record.agents.sim?.status, 'completed');
+  } finally {
+    repo.cleanup();
   }
 });
 

@@ -225,23 +225,33 @@ function secondsToMs(raw: string, flag: string): number {
 function parseAgentSelection(parsed: ParsedArgs): { names: string[]; customAgents: Record<string, string> } {
   const names: string[] = [];
   const customAgents: Record<string, string> = {};
-  const addName = (raw: string): void => {
-    const name = raw.trim().toLowerCase();
-    if (name && !names.includes(name)) names.push(name);
-  };
+  const claimedByAgentOption = new Set<string>();
+  const duplicateError = (name: string): FleetError =>
+    new FleetError(
+      `Duplicate agent id "${name}". Each candidate needs a unique name; ` +
+        `use --agent ${name}2="<command> {prompt}" to add another custom agent.`,
+    );
 
   const agentsRaw = getString(parsed, 'agents');
   if (agentsRaw !== undefined) {
     if (!agentsRaw.trim()) throw new FleetError('--agents requires at least one agent name (e.g. --agents sim,echo).');
-    for (const part of agentsRaw.split(',')) addName(part);
+    for (const part of agentsRaw.split(',')) {
+      const name = part.trim().toLowerCase();
+      if (!name) continue;
+      if (names.includes(name)) throw duplicateError(name);
+      names.push(name);
+    }
     if (names.length === 0) throw new FleetError('--agents requires at least one agent name (e.g. --agents sim,echo).');
   }
 
   for (const rawSpec of getStrings(parsed, 'agent')) {
     const eq = rawSpec.indexOf('=');
     if (eq < 0) {
-      if (!rawSpec.trim()) throw new FleetError('--agent requires a name or name=<command>.');
-      addName(rawSpec);
+      const name = rawSpec.trim().toLowerCase();
+      if (!name) throw new FleetError('--agent requires a name or name=<command>.');
+      if (claimedByAgentOption.has(name) || names.includes(name)) throw duplicateError(name);
+      names.push(name);
+      claimedByAgentOption.add(name);
       continue;
     }
     const name = rawSpec.slice(0, eq).trim().toLowerCase();
@@ -254,8 +264,13 @@ function parseAgentSelection(parsed: ParsedArgs): { names: string[]; customAgent
         `Invalid agent name "${name}". Use 1-40 lowercase letters, digits, hyphens or underscores, starting with a letter or digit.`,
       );
     }
+    // One `--agent name=<command>` may override a name listed in --agents
+    // (e.g. --agents claude,codex --agent claude="my-claude {prompt}"), but a
+    // second --agent entry for the same id is a duplicate.
+    if (claimedByAgentOption.has(name)) throw duplicateError(name);
+    claimedByAgentOption.add(name);
     customAgents[name] = command;
-    addName(name);
+    if (!names.includes(name)) names.push(name);
   }
 
   return {

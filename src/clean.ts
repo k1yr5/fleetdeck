@@ -72,7 +72,16 @@ export async function cleanRun(params: CleanParams): Promise<CleanResult> {
   let purged = false;
   if (params.purge) {
     const runDir = store.runDir(runId);
-    rmSync(runDir, { recursive: true, force: true, maxRetries: 12, retryDelay: 60 });
+    try {
+      rmSync(runDir, { recursive: true, force: true, maxRetries: 12, retryDelay: 60 });
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      throw new FleetError(
+        `Could not purge run artifacts at ${runDir}: files are still in use or locked${code ? ` (${code})` : ''}.\n` +
+          `Close any process or dashboard viewer reading the logs or patches, then retry "fleetdeck clean ${runId} --purge".\n` +
+          'Run state was left unchanged.',
+      );
+    }
     purged = true;
   }
 

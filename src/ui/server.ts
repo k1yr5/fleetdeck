@@ -48,10 +48,10 @@ function json(res: ServerResponse, status: number, body: unknown): void {
   res.end(payload);
 }
 
-function html(res: ServerResponse, status: number, body: string): void {
+function html(res: ServerResponse, status: number, body: string, contentLength = Buffer.byteLength(body)): void {
   res.writeHead(status, {
     'Content-Type': 'text/html; charset=utf-8',
-    'Content-Length': Buffer.byteLength(body),
+    'Content-Length': String(contentLength),
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
@@ -312,7 +312,8 @@ export async function startUiServer(options: StartUiOptions): Promise<UiServer> 
         json(res, 405, { ok: false, error: 'Method not allowed.' });
         return;
       }
-      html(res, 200, method === 'HEAD' ? '' : PAGE_HTML);
+      // HEAD advertises the same Content-Length as GET but sends no body.
+      html(res, 200, method === 'HEAD' ? '' : PAGE_HTML, Buffer.byteLength(PAGE_HTML));
       return;
     }
 

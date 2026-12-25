@@ -284,11 +284,36 @@ export async function removeWorktree(repoRoot: string, worktreePath: string): Pr
 
   const existed = existsSync(target);
   if (existed) {
-    const removed = await git(['worktree', 'remove', '--force', '--force', target], repoRoot, {
+    await git(['worktree', 'remove', '--force', '--force', target], repoRoot, {
       allowFail: true,
     });
-    if (removed.exitCode !== 0 && existsSync(target)) {
-      rmSync(target, { recursive: true, force: true, maxRetries: 12, retryDelay: 60 });
+    if (existsSync(target)) {
+      // Fallback for stale registrations, partially removed worktrees, or a
+      // directory git refuses to delete. Retry briefly; a live process with its
+      // cwd inside the worktree (Windows lock) can still block removal.
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 3 && existsSync(target); attempt++) {
+        try {
+          rmSync(target, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+          lastError = undefined;
+        } catch (error) {
+          lastError = error;
+        }
+        if (existsSync(target) && attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 120 * (attempt + 1)));
+        }
+      }
+      if (existsSync(target)) {
+        const code = (lastError as NodeJS.ErrnoException | undefined)?.code;
+        const locked = code === 'EPERM' || code === 'EBUSY' || code === 'EACCES' || code === 'ENOTEMPTY';
+        throw new FleetError(
+          `Could not remove worktree at ${target}: the directory is still present and may be in use or locked${code ? ` (${code})` : ''}.\n` +
+            (locked
+              ? 'Close any live agent, terminal, editor, browser or dashboard viewer using it (or wait for/kill the owning process), then retry "fleetdeck clean --force".'
+              : 'Check permissions on the directory, then retry "fleetdeck clean --force".') +
+            '\nRun state was left unchanged.',
+        );
+      }
     }
     await git(['worktree', 'prune'], repoRoot, { allowFail: true });
   } else {
