@@ -81,7 +81,16 @@ export function formatTable(headers: string[], rows: string[][], aligns?: CellAl
 
 export function oneLine(value: string, max = 160): string {
   const flat = value.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
+  if (flat.length <= max) return flat;
+  // Drop a trailing high surrogate instead of cutting an emoji in half: the
+  // result used to end in a lone surrogate (rendered as U+FFFD) before the ellipsis.
+  let end = Math.max(0, max - 1);
+  const last = flat.charCodeAt(end - 1);
+  const next = flat.charCodeAt(end);
+  if (end > 0 && last >= 0xd800 && last <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+    end -= 1;
+  }
+  return `${flat.slice(0, end)}…`;
 }
 
 export function formatIsoShort(iso: string): string {

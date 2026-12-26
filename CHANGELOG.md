@@ -15,6 +15,11 @@ every breaking change is called out under **Changed** and gets a migration note.
 
 ### Fixed
 
+- `oneLine`, `truncate`, `truncateMiddle` and `firstLine` no longer cut through a UTF-16
+  surrogate pair. A task or error message with an emoji or other astral character at the
+  truncation boundary used to end (or, for `truncateMiddle`, start) with a lone surrogate
+  that printed as the replacement character next to the ellipsis; the pair is now dropped
+  whole. ASCII output is unchanged.
 - Run ids and agent names that exist on `Object.prototype` (`constructor`, `toString`,
   `__proto__`, `hasOwnProperty`) are now rejected with the normal `Run not found` /
   `Unknown agent` errors. `fleetdeck status constructor` used to fail with "unexpected
