@@ -6,7 +6,7 @@ import path from 'node:path';
 import { parseJsonLines } from '../agents/logger.js';
 import { errorMessage, FleetError } from '../errors.js';
 import { mergeRun } from '../merge.js';
-import { resolveRunId, sortRunsNewestFirst, StateStore } from '../state.js';
+import { ownEntry, resolveRunId, sortRunsNewestFirst, StateStore } from '../state.js';
 import type { RunRecord } from '../types.js';
 import { nowIso } from '../util.js';
 import { PAGE_HTML } from './page.js';
@@ -127,7 +127,7 @@ function computeFingerprint(repoRoot: string): string {
 }
 
 function buildLogsResponse(store: StateStore, run: RunRecord, agentId: string, url: URL): Record<string, unknown> {
-  const agent = run.agents[agentId];
+  const agent = ownEntry(run.agents, agentId);
   if (!agent) throw new FleetError(`Unknown agent "${agentId}" for run ${run.id}.`);
   const file = store.logFile(run.id, agent.id);
 
@@ -173,7 +173,7 @@ function buildLogsResponse(store: StateStore, run: RunRecord, agentId: string, u
 }
 
 function buildDiffResponse(store: StateStore, run: RunRecord, agentId: string): Record<string, unknown> {
-  const agent = run.agents[agentId];
+  const agent = ownEntry(run.agents, agentId);
   if (!agent) throw new FleetError(`Unknown agent "${agentId}" for run ${run.id}.`);
   if (run.purged) {
     return { runId: run.id, agentId: agent.id, patch: '', truncated: false, missing: true, diffStat: agent.diff ?? null };

@@ -185,10 +185,20 @@ export class StateStore {
   }
 }
 
+/** Own-property lookup for records keyed by names that come from user input. */
+export function ownEntry<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/**
+ * Resolve a full run id or unique prefix. Only own run entries count: names
+ * inherited from Object.prototype ("constructor", "toString", "__proto__")
+ * are not runs and must fail with the normal not-found error.
+ */
 export function resolveRunId(state: FleetState, input: string): string {
   const wanted = input.trim();
   if (!wanted) throw new FleetError('Run id must not be empty.');
-  if (state.runs[wanted]) return wanted;
+  if (ownEntry(state.runs, wanted) !== undefined) return wanted;
   const matches = Object.keys(state.runs).filter((id) => id.startsWith(wanted));
   if (matches.length === 1) return matches[0]!;
   if (matches.length > 1) {

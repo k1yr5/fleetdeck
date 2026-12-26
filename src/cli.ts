@@ -18,7 +18,7 @@ import { resolveRepo } from './git.js';
 import { judgeRun } from './judge.js';
 import { mergeRun } from './merge.js';
 import { runFleet } from './runner.js';
-import { resolveRunId, sortRunsNewestFirst, StateStore, summarizeRun } from './state.js';
+import { ownEntry, resolveRunId, sortRunsNewestFirst, StateStore, summarizeRun } from './state.js';
 import type { DiffStat, RunRecord } from './types.js';
 import { startUiServer } from './ui/server.js';
 import { formatDuration, parseNonNegativeInteger, parsePositiveNumber, shortSha } from './util.js';
@@ -419,7 +419,7 @@ async function cmdDiff(argv: string[]): Promise<number> {
   const state = store.load();
   const runId = resolveRunId(state, runArg!);
   const run = state.runs[runId]!;
-  const agent = run.agents[agentArg!];
+  const agent = ownEntry(run.agents, agentArg!);
   if (!agent) {
     throw new FleetError(`Unknown agent "${agentArg}" for run ${runId}. Available agents: ${run.agentOrder.join(', ')}`);
   }
