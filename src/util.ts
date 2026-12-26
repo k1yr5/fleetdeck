@@ -111,7 +111,7 @@ export function truncate(value: string, max: number, suffix = '…'): string {
 
 export function tail(value: string, max: number): string {
   if (value.length <= max) return value;
-  return value.slice(value.length - max);
+  return sliceStart(value, value.length - max);
 }
 
 export function truncateMiddle(value: string, max: number): string {

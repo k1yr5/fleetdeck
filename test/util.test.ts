@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { firstLine, formatDuration, truncate, truncateMiddle } from '../src/util.js';
+import { firstLine, formatDuration, tail, truncate, truncateMiddle } from '../src/util.js';
 import { displayWidth, formatTable, oneLine } from '../src/format.js';
 import { PAGE_HTML } from '../src/ui/page.js';
 
@@ -31,6 +31,22 @@ test('truncation helpers never split a surrogate pair', () => {
   assert.equal(oneLine('a'.repeat(30) + 'xyz', 20), `${'a'.repeat(19)}…`);
   assert.equal(truncate('hello world', 8), 'hello w…');
   assert.equal(truncateMiddle('abcdefghijklmnop', 9), 'abcd…mnop');
+});
+
+test('tail() never starts on the low half of a surrogate pair', () => {
+  const emoji = '😀';
+  // Source is 8 code units: three a's, the emoji (2 units), then xyz.
+  // A 4-unit tail would start at index 4, which is the emoji's low surrogate.
+  const source = 'aaa' + emoji + 'xyz';
+  assert.equal(tail(source, 4), 'xyz');
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(tail(source, 4)));
+  // Starting on the high surrogate or on plain ASCII keeps the slice intact.
+  assert.equal(tail(source, 6), `a${emoji}xyz`);
+  assert.equal(tail(source, 5), `${emoji}xyz`);
+  assert.equal(tail(source, 8), source);
+  assert.equal(tail(source, 20), source);
+  assert.equal(tail('hello world', 5), 'world');
+  assert.equal(tail('hello', 0), '');
 });
 
 test('displayWidth counts terminal columns, not UTF-16 code units', () => {
