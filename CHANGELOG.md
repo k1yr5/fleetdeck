@@ -15,6 +15,10 @@ every breaking change is called out under **Changed** and gets a migration note.
 
 ### Fixed
 
+- `tail()` no longer starts a sliced output on the low half of a surrogate pair.
+  Judge and lint output tails (`fleetdeck judge`, `fleetdeck show`) printed a replacement
+  character when the cut landed inside an emoji or other astral character; the pair is now
+  dropped whole, matching the other truncation helpers. ASCII output is unchanged.
 - `oneLine`, `truncate`, `truncateMiddle` and `firstLine` no longer cut through a UTF-16
   surrogate pair. A task or error message with an emoji or other astral character at the
   truncation boundary used to end (or, for `truncateMiddle`, start) with a lone surrogate
