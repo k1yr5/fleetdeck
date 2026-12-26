@@ -1,7 +1,40 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatDuration } from '../src/util.js';
+import { displayWidth, formatTable } from '../src/format.js';
 import { PAGE_HTML } from '../src/ui/page.js';
+
+test('displayWidth counts terminal columns, not UTF-16 code units', () => {
+  assert.equal(displayWidth('plain'), 5);
+  assert.equal(displayWidth('構建任務'), 8);
+  assert.equal(displayWidth('cafe\u0301'), 4);
+  assert.equal(displayWidth('😀'), 2);
+  assert.equal(displayWidth('ＡＢ'), 4);
+});
+
+test('formatTable keeps columns aligned with wide and combining characters', () => {
+  const table = formatTable(
+    ['Task', 'Count'],
+    [
+      ['構建任務', '3'],
+      ['cafe\u0301', '12'],
+    ],
+    ['left', 'right'],
+  );
+  assert.equal(
+    table,
+    [
+      'TASK      COUNT', // TASK + 4 pad + 2 gap + COUNT
+      '構建任務      3', // 8 columns + 2 gap + 3 pad + 3
+      'cafe\u0301' + ' '.repeat(4) + '  ' + ' '.repeat(3) + '12', // e + combining acute is 4 columns
+    ].join('\n'),
+  );
+  // ASCII tables are unchanged: padding still follows the old length-based layout.
+  assert.equal(
+    formatTable(['Name', 'N'], [['alpha', '1'], ['b', '22']], ['left', 'right']),
+    ['NAME    N', 'alpha   1', 'b      22'].join('\n'),
+  );
+});
 
 test('formatDuration carries rounded seconds into minutes instead of printing 60s', () => {
   assert.equal(formatDuration(60_000), '1m 0s');
