@@ -67,10 +67,46 @@ function abortError(): Error {
   return err;
 }
 
+function isHighSurrogate(code: number): boolean {
+  return code >= 0xd800 && code <= 0xdbff;
+}
+
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
+/** Cut `value` to at most `end` UTF-16 code units without leaving half a surrogate pair. */
+function sliceEnd(value: string, end: number): string {
+  let cut = Math.max(0, Math.min(end, value.length));
+  if (
+    cut > 0 &&
+    cut < value.length &&
+    isHighSurrogate(value.charCodeAt(cut - 1)) &&
+    isLowSurrogate(value.charCodeAt(cut))
+  ) {
+    cut -= 1;
+  }
+  return value.slice(0, cut);
+}
+
+/** Keep `value` from UTF-16 index `start` without starting on an orphaned low surrogate. */
+function sliceStart(value: string, start: number): string {
+  let from = Math.max(0, Math.min(start, value.length));
+  if (
+    from > 0 &&
+    from < value.length &&
+    isHighSurrogate(value.charCodeAt(from - 1)) &&
+    isLowSurrogate(value.charCodeAt(from))
+  ) {
+    from += 1;
+  }
+  return value.slice(from);
+}
+
 export function truncate(value: string, max: number, suffix = '…'): string {
   if (value.length <= max) return value;
-  if (max <= suffix.length) return value.slice(0, max);
-  return value.slice(0, max - suffix.length) + suffix;
+  if (max <= suffix.length) return sliceEnd(value, max);
+  return sliceEnd(value, max - suffix.length) + suffix;
 }
 
 export function tail(value: string, max: number): string {
@@ -82,7 +118,7 @@ export function truncateMiddle(value: string, max: number): string {
   if (value.length <= max) return value;
   const head = Math.ceil((max - 1) / 2);
   const tailLen = Math.floor((max - 1) / 2);
-  return `${value.slice(0, head)}…${value.slice(value.length - tailLen)}`;
+  return `${sliceEnd(value, head)}…${tailLen > 0 ? sliceStart(value, value.length - tailLen) : ''}`;
 }
 
 export function firstLine(value: string, max = 120): string {

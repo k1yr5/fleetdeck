@@ -1,8 +1,37 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatDuration } from '../src/util.js';
-import { displayWidth, formatTable } from '../src/format.js';
+import { firstLine, formatDuration, truncate, truncateMiddle } from '../src/util.js';
+import { displayWidth, formatTable, oneLine } from '../src/format.js';
 import { PAGE_HTML } from '../src/ui/page.js';
+
+test('truncation helpers never split a surrogate pair', () => {
+  const emoji = '😀';
+  const splitAt = 'a'.repeat(54) + emoji + 'xyz';
+  // The 55th code unit is the high surrogate of the emoji; cutting there used to
+  // leave a lone high surrogate (U+FFFD) right before the ellipsis.
+  assert.equal(oneLine(splitAt, 56), `${'a'.repeat(54)}…`);
+  assert.equal(truncate(splitAt, 56), `${'a'.repeat(54)}…`);
+  assert.equal(firstLine(splitAt, 56), `${'a'.repeat(54)}…`);
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(oneLine(splitAt, 56)));
+  // A cut right after the pair keeps it intact.
+  const keptPair = 'a'.repeat(53) + emoji + 'xyz';
+  assert.equal(oneLine(keptPair, 56), `${'a'.repeat(53)}${emoji}…`);
+  assert.equal(truncate(keptPair, 56), `${'a'.repeat(53)}${emoji}…`);
+  // truncateMiddle cuts the emoji in half in both directions. At max 23 the tail
+  // would start on the low surrogate (index 21); at max 43 the head would end on
+  // the high surrogate (index 20). The pair is dropped whole on either side.
+  const tailCut = 'a'.repeat(20) + emoji + 'b'.repeat(10);
+  assert.equal(truncateMiddle(tailCut, 23), `${'a'.repeat(11)}…${'b'.repeat(10)}`);
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(truncateMiddle(tailCut, 23)));
+  const headCut = 'a'.repeat(20) + emoji + 'b'.repeat(30);
+  assert.equal(truncateMiddle(headCut, 43), `${'a'.repeat(20)}…${'b'.repeat(21)}`);
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(truncateMiddle(headCut, 43)));
+  assert.equal(truncateMiddle(headCut, 60), headCut);
+  // ASCII output is unchanged.
+  assert.equal(oneLine('a'.repeat(30) + 'xyz', 20), `${'a'.repeat(19)}…`);
+  assert.equal(truncate('hello world', 8), 'hello w…');
+  assert.equal(truncateMiddle('abcdefghijklmnop', 9), 'abcd…mnop');
+});
 
 test('displayWidth counts terminal columns, not UTF-16 code units', () => {
   assert.equal(displayWidth('plain'), 5);
