@@ -13,6 +13,11 @@ every breaking change is called out under **Changed** and gets a migration note.
 
 - Nothing yet. Proposed entries for the next release land here via pull request.
 
+### Fixed
+
+- `formatDuration` no longer renders `1m 60s` when the seconds field rounds up to a full minute
+  (119,600 ms now shows `2m 0s`). The dashboard's `fmtDuration` uses the same rounding.
+
 ## [0.1.0] - 2026-12-25
 
 The first public release: run a fleet of coding agents on one task, each in its
