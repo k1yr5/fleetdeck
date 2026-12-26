@@ -7,9 +7,9 @@ import test from 'node:test';
 import { AgentLogger, parseJsonLines } from '../src/agents/logger.js';
 import { mergeRun } from '../src/merge.js';
 import { runFleet } from '../src/runner.js';
-import { StateStore } from '../src/state.js';
+import { emptyState, ownEntry, resolveRunId, StateStore } from '../src/state.js';
 import type { FleetState, RunRecord } from '../src/types.js';
-import { cleanupDir, gitSync, makeTempDir, parseJsonOutput, repoFromFiles, runCliAsync } from './helpers.js';
+import { cleanupDir, gitSync, makeTempDir, parseJsonOutput, repoFromFiles, runCli, runCliAsync } from './helpers.js';
 
 const IS_WIN = process.platform === 'win32';
 const RAW_GIT = /index\.lock|MERGE_HEAD exists|not concluded your merge|Unable to create|stash failed|would be overwritten|Another git process|update_ref failed|fatal:/i;
@@ -34,6 +34,43 @@ function killPid(pid: number): void {
     /* already gone */
   }
 }
+
+test('B8: prototype-named run and agent ids report unknown instead of resolving through Object.prototype', () => {
+  const protoNames = ['constructor', 'toString', '__proto__', 'hasOwnProperty', 'valueOf'];
+  const empty = emptyState();
+  for (const name of protoNames) {
+    assert.throws(() => resolveRunId(empty, name), new RegExp(`Run not found: ${name}\\.`));
+    assert.equal(ownEntry(empty.runs, name), undefined);
+  }
+
+  const repo = repoFromFiles('proto-ids', { 'README.md': 'hello\n' });
+  try {
+    // Empty state: `status constructor` used to crash with "unexpected error"
+    // (and `--json` printed `undefined`) because Object.prototype.constructor is truthy.
+    for (const name of protoNames) {
+      const human = runCli(['status', name], { cwd: repo.dir });
+      assert.notEqual(human.status, 0);
+      assert.match(human.stderr, new RegExp(`Run not found: ${name}\\.`));
+      assert.ok(!/unexpected error|TypeError/.test(human.stderr), human.stderr);
+      const json = runCli(['status', name, '--json'], { cwd: repo.dir });
+      assert.notEqual(json.status, 0);
+      assert.equal(json.stdout, '');
+    }
+
+    const runResult = runCli(['run', 'say hi', '--agents', 'sim', '--no-judge', '--json'], { cwd: repo.dir });
+    assert.equal(runResult.status, 0, runResult.stderr);
+    const run = parseJsonOutput<RunRecord>(runResult.stdout);
+    for (const name of ['constructor', 'toString', '__proto__']) {
+      assert.equal(ownEntry(run.agents, name), undefined);
+      const diff = runCli(['diff', run.id, name], { cwd: repo.dir });
+      assert.notEqual(diff.status, 0);
+      assert.match(diff.stderr, new RegExp(`Unknown agent "${name}" for run ${run.id}`));
+      assert.ok(!/unexpected error|TypeError/.test(diff.stderr), diff.stderr);
+    }
+  } finally {
+    repo.cleanup();
+  }
+});
 
 test('B1: timeout kills a background grandchild holding stdio and returns promptly', async () => {
   const backgroundAgent = [

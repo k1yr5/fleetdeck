@@ -10,7 +10,7 @@ import {
   revListCount,
 } from './git.js';
 import { withFileLock } from './lock.js';
-import { resolveRunId, StateStore } from './state.js';
+import { ownEntry, resolveRunId, StateStore } from './state.js';
 import type { MergedInfo, RunRecord } from './types.js';
 import { nowIso } from './util.js';
 import { WorktreeManager, type RemovedWorktree } from './worktree.js';
@@ -72,7 +72,7 @@ async function mergeRunLocked(repoRoot: string, store: StateStore, params: Merge
     );
   }
   const agentId = params.agentId.trim();
-  const agent = run.agents[agentId];
+  const agent = ownEntry(run.agents, agentId);
   if (!agent) {
     const choices = run.agentOrder.join(', ');
     throw new FleetError(`Unknown agent "${agentId}" for run ${runId}. Available agents: ${choices}`);

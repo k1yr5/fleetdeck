@@ -15,6 +15,12 @@ every breaking change is called out under **Changed** and gets a migration note.
 
 ### Fixed
 
+- Run ids and agent names that exist on `Object.prototype` (`constructor`, `toString`,
+  `__proto__`, `hasOwnProperty`) are now rejected with the normal `Run not found` /
+  `Unknown agent` errors. `fleetdeck status constructor` used to fail with "unexpected
+  error" (and `--json` printed `undefined` with exit code 0), and an agent name like
+  `toString` on `fleetdeck diff` read the prototype function as an agent. Run and agent
+  lookups now accept own entries only.
 - Tables printed by `fleetdeck list`, `fleetdeck judge` and `fleetdeck show` now pad cells by
   terminal column width instead of JavaScript string length. Tasks or error text containing CJK
   characters, fullwidth forms, emoji or combining marks no longer push later columns out of
