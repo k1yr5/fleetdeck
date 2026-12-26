@@ -3,8 +3,57 @@ import { formatDuration, shortSha } from './util.js';
 
 export type CellAlign = 'left' | 'right';
 
+// Combining marks (Mn/Me) and format characters (Cf: zero-width joiner, variation
+// selectors, bidi marks) add no columns of their own in a terminal.
+const ZERO_WIDTH_RE = /^[\p{Mn}\p{Me}\p{Cf}]$/u;
+
+/** True for code points terminals draw two columns wide (East Asian wide/fullwidth, emoji). */
+function isWideCodePoint(cp: number): boolean {
+  return (
+    cp >= 0x1100 &&
+    (cp <= 0x115f || // Hangul Jamo
+      cp === 0x2329 ||
+      cp === 0x232a ||
+      (cp >= 0x2e80 && cp <= 0x303e) || // CJK radicals, Kangxi, CJK symbols and punctuation
+      (cp >= 0x3041 && cp <= 0x33ff) || // kana, Bopomofo, Hangul compat, CJK compat
+      (cp >= 0x3400 && cp <= 0x4dbf) || // CJK Extension A
+      (cp >= 0x4e00 && cp <= 0x9fff) || // CJK Unified Ideographs
+      (cp >= 0xa000 && cp <= 0xa4cf) || // Yi
+      (cp >= 0xa960 && cp <= 0xa97f) || // Hangul Jamo Extended-A
+      (cp >= 0xac00 && cp <= 0xd7a3) || // Hangul syllables
+      (cp >= 0xf900 && cp <= 0xfaff) || // CJK compatibility ideographs
+      (cp >= 0xfe10 && cp <= 0xfe19) || // vertical forms
+      (cp >= 0xfe30 && cp <= 0xfe6f) || // CJK compatibility forms, small form variants
+      (cp >= 0xff00 && cp <= 0xff60) || // fullwidth forms
+      (cp >= 0xffe0 && cp <= 0xffe6) ||
+      (cp >= 0x1f300 && cp <= 0x1faff) || // emoji pictographs
+      (cp >= 0x20000 && cp <= 0x3fffd)) // CJK Extensions B and later
+  );
+}
+
+/** Number of terminal columns `value` occupies (East Asian wide characters count as two). */
+export function displayWidth(value: string): number {
+  let width = 0;
+  for (const ch of value) {
+    const cp = ch.codePointAt(0)!;
+    if (cp < 0x20 || (cp >= 0x7f && cp < 0xa0)) continue; // control characters
+    if (cp < 0x7f) {
+      width += 1;
+      continue;
+    }
+    if (ZERO_WIDTH_RE.test(ch)) continue;
+    width += isWideCodePoint(cp) ? 2 : 1;
+  }
+  return width;
+}
+
 function cellWidth(value: string): number {
-  return value.length;
+  return displayWidth(value);
+}
+
+function padCell(value: string, width: number, align: CellAlign): string {
+  const gap = Math.max(0, width - cellWidth(value));
+  return align === 'right' ? ' '.repeat(gap) + value : value + ' '.repeat(gap);
 }
 
 export function formatTable(headers: string[], rows: string[][], aligns?: CellAlign[]): string {
@@ -20,12 +69,10 @@ export function formatTable(headers: string[], rows: string[][], aligns?: CellAl
   const renderRow = (row: string[], upper = false): string => {
     const cells: string[] = [];
     for (let col = 0; col < columns; col++) {
-      let value = upper ? (row[col] ?? '').toUpperCase() : (row[col] ?? '');
+      const value = upper ? (row[col] ?? '').toUpperCase() : (row[col] ?? '');
       const width = widths[col] ?? 0;
       const align = aligns?.[col] ?? 'left';
-      if (align === 'right') value = value.padStart(width, ' ');
-      else value = value.padEnd(width, ' ');
-      cells.push(value);
+      cells.push(padCell(value, width, align));
     }
     return cells.join('  ').replace(/\s+$/, '');
   };

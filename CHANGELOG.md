@@ -15,6 +15,10 @@ every breaking change is called out under **Changed** and gets a migration note.
 
 ### Fixed
 
+- Tables printed by `fleetdeck list`, `fleetdeck judge` and `fleetdeck show` now pad cells by
+  terminal column width instead of JavaScript string length. Tasks or error text containing CJK
+  characters, fullwidth forms, emoji or combining marks no longer push later columns out of
+  alignment; plain ASCII output is unchanged.
 - `formatDuration` no longer renders `1m 60s` when the seconds field rounds up to a full minute
   (119,600 ms now shows `2m 0s`). The dashboard's `fmtDuration` uses the same rounding.
 - Concurrent fleetdeck processes no longer last-writer-win on `state.json`: state updates hold
