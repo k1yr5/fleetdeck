@@ -17,6 +17,10 @@ every breaking change is called out under **Changed** and gets a migration note.
 
 - `formatDuration` no longer renders `1m 60s` when the seconds field rounds up to a full minute
   (119,600 ms now shows `2m 0s`). The dashboard's `fmtDuration` uses the same rounding.
+- Concurrent fleetdeck processes no longer last-writer-win on `state.json`: state updates hold
+  `.fleetdeck/state.lock`, merges hold `.fleetdeck/merge.lock`, and worktree create/remove holds
+  `.fleetdeck/worktree.lock`, with stale locks from a dead local process reclaimed. README,
+  ARCHITECTURE and the roadmap now describe these locks instead of claiming state is unlocked.
 
 ## [0.1.0] - 2026-12-25
 

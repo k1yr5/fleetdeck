@@ -327,7 +327,7 @@ There is no config file in v0.1. Everything is flags + optional `fleetdeck.sim.j
 - Real-agent invocations are smoke-tested through custom commands and the deterministic adapters in this repo's CI; live Claude Code / Codex / OpenCode / Gemini runs need those CLIs and credentials installed and may need flag tweaks as upstream CLIs evolve. Override any built-in with `--agent name="<command> {prompt}"`.
 - The judge is a heuristic, not a semantic reviewer. It cannot tell whether a passing diff actually implements the feature — you still review the diff before merging.
 - One merge per run; no squash, rebase, cherry-pick or integration-branch modes yet.
-- State uses one JSON file with atomic writes; concurrent mutating CLI commands against the same run are not locked. The dashboard is read-only except for the merge endpoint (merges are serialized in-process).
+- State uses one JSON file with atomic writes, and fleetdeck's own mutations are serialized across processes: every `state.json` update holds `.fleetdeck/state.lock`, merges hold `.fleetdeck/merge.lock`, and worktree creation/removal holds `.fleetdeck/worktree.lock`. A second fleetdeck process waits for the lock (30 s for state and merge, 60 s for worktrees) and fails with a timeout instead of overwriting state; locks left behind by a dead local process are reclaimed. The dashboard is read-only except for the merge endpoint, which calls the same locked merge path.
 - Windows built-in CLI invocation goes through `cmd.exe` quoting; unusual prompt characters like `%` may need a custom command template.
 - Verification/lint commands are shell commands from your own flags or `package.json`, run inside the candidate worktree with your user permissions. Only run tasks from repos you trust.
 
@@ -340,7 +340,7 @@ There is no config file in v0.1. Everything is flags + optional `fleetdeck.sim.j
 - [ ] Cost/token/turn accounting per agent where the CLI exposes it
 - [ ] GitHub Action wrapper: race agents on a PR, post the ranked table as a comment
 - [ ] `fleetdeck doctor` for CLI versions, auth and flag drift
-- [ ] State locking for concurrent mutating commands
+- [x] State locking for concurrent mutating commands
 
 Have a killer feature in mind? Open an issue or a PR — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
