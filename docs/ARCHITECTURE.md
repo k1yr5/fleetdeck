@@ -582,7 +582,7 @@ Only one candidate and one result entry are shown; the real state file contains 
 | Orchestrator dies mid-run | `state.json` still shows `running`; recorded `ownerPid` no longer alive | `fleetdeck status <runId>` shows the last state and log paths. Run `fleetdeck clean <runId>` to remove worktrees/branches (stale runs are recovered automatically), then start a new run. |
 | Dashboard reads during writes | Atomic state replacement and append-only JSONL | Readers always see a complete state file; a crash may leave one partial final JSONL line, which the JSONL parser ignores. |
 | Corrupt `state.json` | JSON parse or shape check fails on load | fleetdeck stops with the file path and suggests moving the file aside. Worktrees and run artifacts are not deleted; clean them with git commands if needed. |
-| Two fleetdeck processes write the same repo | No cross-process lock | State updates are atomic per write but last-writer-wins across processes. Avoid running concurrent `run`/`judge`/`merge`/`clean` commands against the same repository. |
+| Two fleetdeck processes write the same repo | `wx` lock files under `.fleetdeck/` (`state.lock`, `merge.lock`, `worktree.lock`) | Mutating commands serialize on the lock instead of last-writer-winning: state read-modify-write cycles run under `state.lock`, merges under `merge.lock`, worktree create/remove under `worktree.lock`. A contender waits (up to 30 s for state and merge, 60 s for worktrees), then fails with a clean timeout naming the holder pid; a lock left by a dead local process is reclaimed. Other tools and the agents themselves are not locked. |
 | Unverified win (no test command) | Verification status `skipped` for top candidate | Winner is named from partial credit. Add `--verify` or a test script, then re-judge before merging. |
 
 ## 9. Tradeoffs and operational limits
@@ -590,7 +590,7 @@ Only one candidate and one result entry are shown; the real state file contains 
 - **No built-in setup hooks.** fleetdeck does not install dependencies, copy `.env`, or symlink caches into worktrees. Put installation in `--verify` or make the tested command self-contained. Gitignored directories are never shared or copied.
 - **No concurrency limit.** Every named agent launches at once after worktree creation. Disk, CPU, provider rate limits, and review attention are the real limits.
 - **No auto-merge and no post-merge test run.** Merge is always explicit; the merged result is not re-judged automatically.
-- **No cross-process lock on state.** Use one writer per repository at a time.
+- **Locks cover fleetdeck, not git or the agents.** `.fleetdeck/state.lock`, `merge.lock` and `worktree.lock` serialize fleetdeck's own state updates, merges and worktree create/remove calls across processes; they do not stop other git commands, editors or agent processes from touching the same repository, and the dashboard's read endpoints take no lock.
 - **No built-in sandbox.** Built-in adapters run unattended with broad permissions, custom templates are arbitrary shell, verify/lint commands are arbitrary shell, and the full environment is inherited.
 - **Presets drift.** `extras/agent-presets/` tracks third-party CLIs on a best-effort basis and is not loaded by core; check flags against your installed CLI versions.
 - **The score is intentionally simple.** It rewards passing checks, lint cleanliness, speed, and small focused diffs. It cannot judge architecture taste, hidden requirements, or semantic conflicts with a moved target branch. Human diff review remains part of the workflow.
