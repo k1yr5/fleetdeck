@@ -8,7 +8,7 @@ body:
       value: |
         Thanks for helping shape fleetdeck. Tell us about the problem first, then the solution you have in mind.
         For a new agent CLI integration, the **Agent adapter or preset** template captures the details we need.
-        Security issues should never be filed here; see [SECURITY.md](https://github.com/fleetdeck/fleetdeck/blob/main/SECURITY.md).
+        Security issues should never be filed here; see [SECURITY.md](https://github.com/k1yr5/fleetdeck/blob/main/SECURITY.md).
 
   - type: checkboxes
     id: preflight

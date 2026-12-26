@@ -8,7 +8,7 @@ body:
       value: |
         Use this form for anything that plugs a coding-agent CLI into fleetdeck: the built-in adapters, the `sim` adapter, and the optional presets in `extras/agent-presets/`.
 
-        Agent adapters execute third-party commands with your user's privileges, so include the exact invocation you tested. Redact tokens, keys, and private paths. Security problems (including a preset that leaks environment variables or runs unexpected commands) go through [SECURITY.md](https://github.com/fleetdeck/fleetdeck/blob/main/SECURITY.md), not this form.
+        Agent adapters execute third-party commands with your user's privileges, so include the exact invocation you tested. Redact tokens, keys, and private paths. Security problems (including a preset that leaks environment variables or runs unexpected commands) go through [SECURITY.md](https://github.com/k1yr5/fleetdeck/blob/main/SECURITY.md), not this form.
 
   - type: checkboxes
     id: preflight

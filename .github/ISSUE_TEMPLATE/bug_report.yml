@@ -10,7 +10,7 @@ body:
 
         - Search existing issues so we do not chase duplicates.
         - Redact API keys, tokens, and private repository contents from logs, run state, and configs before pasting them here.
-        - If you think you found a security vulnerability, do **not** open a public issue. Follow the private process in [SECURITY.md](https://github.com/fleetdeck/fleetdeck/blob/main/SECURITY.md) instead.
+        - If you think you found a security vulnerability, do **not** open a public issue. Follow the private process in [SECURITY.md](https://github.com/k1yr5/fleetdeck/blob/main/SECURITY.md) instead.
 
   - type: checkboxes
     id: preflight
