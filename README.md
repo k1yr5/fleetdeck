@@ -350,8 +350,8 @@ Deeper dives in this repo: [Architecture](docs/ARCHITECTURE.md) · [Comparison](
 
 More experiments in the same fleet:
 
-- [pocketagent](../pocketagent) — sibling project in the fleet
-- [keel-skills](../keel-skills) — sibling project in the fleet
+- [pocketagent](https://github.com/k1yr5/pocketagent) — sibling project in the fleet
+- [keel-skills](https://github.com/k1yr5/keel-skills) — sibling project in the fleet
 
 ## Star CTA
 
