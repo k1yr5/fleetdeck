@@ -235,8 +235,9 @@ export function parseNonNegativeInteger(raw: string, flag: string): number {
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '0ms';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  if (ms < 999.5) return `${Math.round(ms)}ms`;
+  // 59.95s already prints as 60.0s at one decimal, so that boundary belongs to the minutes branch.
+  if (ms < 60_000 && Math.round(ms / 100) / 10 < 60) return `${(ms / 1000).toFixed(1)}s`;
   const totalSeconds = Math.round(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;

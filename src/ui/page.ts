@@ -335,8 +335,8 @@ button { font: inherit; }
 
   function fmtDuration(ms) {
     if (ms === null || ms === undefined || !isFinite(ms) || ms < 0) return '—';
-    if (ms < 1000) return Math.round(ms) + 'ms';
-    if (ms < 60000) return (ms / 1000).toFixed(1) + 's';
+    if (ms < 999.5) return Math.round(ms) + 'ms';
+    if (ms < 60000 && Math.round(ms / 100) / 10 < 60) return (ms / 1000).toFixed(1) + 's';
     var totalSeconds = Math.round(ms / 1000);
     var minutes = Math.floor(totalSeconds / 60);
     var seconds = totalSeconds % 60;

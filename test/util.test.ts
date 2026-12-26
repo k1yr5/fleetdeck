@@ -10,7 +10,12 @@ test('formatDuration carries rounded seconds into minutes instead of printing 60
   assert.equal(formatDuration(119_600), '2m 0s');
   assert.equal(formatDuration(3_599_500), '60m 0s');
   assert.equal(formatDuration(999), '999ms');
+  assert.equal(formatDuration(999.4), '999ms');
+  assert.equal(formatDuration(999.5), '1.0s');
   assert.equal(formatDuration(1_500), '1.5s');
+  assert.equal(formatDuration(59_949), '59.9s');
+  assert.equal(formatDuration(59_950), '1m 0s');
+  assert.equal(formatDuration(59_999), '1m 0s');
   assert.equal(formatDuration(-5), '0ms');
 });
 
@@ -21,5 +26,8 @@ test('dashboard fmtDuration uses the same rounding', () => {
   assert.equal(fmtDuration(119_600), '2m 0s');
   assert.equal(fmtDuration(119_499), '1m 59s');
   assert.equal(fmtDuration(1_500), '1.5s');
+  assert.equal(fmtDuration(999.5), '1.0s');
+  assert.equal(fmtDuration(59_949), '59.9s');
+  assert.equal(fmtDuration(59_950), '1m 0s');
   assert.equal(fmtDuration(null), '\u2014');
 });
