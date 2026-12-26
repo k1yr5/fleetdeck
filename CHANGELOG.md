@@ -97,5 +97,3 @@ own git worktree, then judge the results and merge the winner.
 - Contributor Covenant 2.1 code of conduct and a private vulnerability
   reporting process in [SECURITY.md](SECURITY.md).
 
-[Unreleased]: https://github.com/fleetdeck/fleetdeck/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/fleetdeck/fleetdeck/releases/tag/v0.1.0
